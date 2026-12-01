@@ -2,13 +2,14 @@ package service
 
 import (
 	"bytes"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
-	api "github.com/cubbit/composer-cli/src/api"
-	"github.com/cubbit/composer-cli/src/configuration/configuration_handler"
-	"github.com/cubbit/composer-cli/src/configuration/configuration_models"
+	api "github.com/cubbit/composer-cli/v2/src/api"
+	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_handler"
+	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_models"
 )
 
 func TestDomainService_Create_Human(t *testing.T) {
@@ -442,6 +443,7 @@ func TestDomainService_Delete(t *testing.T) {
 	service := NewDomainService(mockCfg, mockDomainAPI, &api.UserAPI{})
 	cmd := setupTestCommand()
 	cmd.Flags().String("domain-id", "", "Domain ID")
+	cmd.Flags().Bool("dry-run", false, "Evaluate the deletion without performing it")
 	cmd.Flags().Set("domain-id", "domain-to-delete")
 
 	err := service.Delete(cmd, nil)
@@ -452,6 +454,126 @@ func TestDomainService_Delete(t *testing.T) {
 	output := cmd.OutOrStdout().(*bytes.Buffer).String()
 	if !strings.Contains(output, "Domain domain-to-delete deleted successfully") {
 		t.Fatalf("Expected deletion success message, got %q", output)
+	}
+}
+
+// TestDomainService_Delete_Blocked keeps the typed-conflict guarantee at the service
+// layer: the command prints the error, so errors.As on the returned error is the only
+// programmatic surface for the typed conflict.
+func TestDomainService_Delete_Blocked(t *testing.T) {
+	mockCfg := configuration_handler.NewMockConfigurationHandler()
+	mockCfg.GetActiveProfileFunc = func() (configuration_models.ProfileV2, error) {
+		return configuration_models.ProfileV2{
+			APIKey:         "test-api-key",
+			OrganizationID: "test-org-id",
+			Output:         configuration_models.OutputHuman,
+			Endpoints: configuration_models.EndpointsV2{
+				IAM:  "https://iam.example.com",
+				Dash: "https://dash.example.com",
+				CH:   "https://ch.example.com",
+			},
+		}, nil
+	}
+
+	mockDomainAPI := &api.MockDomainAPI{
+		DeleteFunc: func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, domainID string) error {
+			return &api.DomainDeletionConflictError{
+				Reason: api.DomainConflictReasonInUse,
+				Connections: []api.DomainConnectionUsage{
+					{
+						ConnectionID: "conn-1",
+						Tenant:       api.DomainConnectionTenant{ID: "tenant-1", Name: "Acme Corp"},
+						Gateways:     []api.DomainConnectionGateway{{ID: "gw-1", Name: "gateway-1"}},
+					},
+				},
+			}
+		},
+	}
+
+	service := NewDomainService(mockCfg, mockDomainAPI, &api.UserAPI{})
+	cmd := setupTestCommand()
+	cmd.Flags().String("domain-id", "", "Domain ID")
+	cmd.Flags().Bool("dry-run", false, "Evaluate the deletion without performing it")
+	cmd.Flags().Set("domain-id", "domain-blocked")
+
+	err := service.Delete(cmd, nil)
+	if err == nil {
+		t.Fatal("Expected an error when the deletion is blocked")
+	}
+
+	var conflict *api.DomainDeletionConflictError
+	if !errors.As(err, &conflict) {
+		t.Fatalf("Expected the typed conflict behind the rendered error, got %T", err)
+	}
+	if conflict.Reason != api.DomainConflictReasonInUse {
+		t.Fatalf("Expected the domain_in_use reason, got %q", conflict.Reason)
+	}
+
+	// The rendered message stays actionable and lists the blocking connections.
+	output := cmd.OutOrStdout().(*bytes.Buffer).String()
+	if output != "" {
+		t.Fatalf("Expected no stdout from a blocked deletion, got %q", output)
+	}
+	if !strings.Contains(err.Error(), "Domain domain-blocked cannot be deleted") {
+		t.Fatalf("Expected the blocked state in the error, got %q", err.Error())
+	}
+	for _, expected := range []string{"conn-1", "Acme Corp", "gateway-1"} {
+		if !strings.Contains(err.Error(), expected) {
+			t.Fatalf("Expected %q in the error message, got %q", expected, err.Error())
+		}
+	}
+	if strings.HasSuffix(err.Error(), "\n") {
+		t.Fatalf("Expected the error message without a trailing newline, got %q", err.Error())
+	}
+}
+
+// TestDomainService_Delete_DryRun_Blocked_MissingLabels pins the rendering of a blocking
+// connection whose tenant carries neither name nor id and whose gateway list is empty:
+// the tenant falls back to a neutral placeholder and the gateways segment disappears.
+func TestDomainService_Delete_DryRun_Blocked_MissingLabels(t *testing.T) {
+	mockCfg := configuration_handler.NewMockConfigurationHandler()
+	mockCfg.GetActiveProfileFunc = func() (configuration_models.ProfileV2, error) {
+		return configuration_models.ProfileV2{
+			APIKey:         "test-api-key",
+			OrganizationID: "test-org-id",
+			Output:         configuration_models.OutputHuman,
+			Endpoints: configuration_models.EndpointsV2{
+				IAM:  "https://iam.example.com",
+				Dash: "https://dash.example.com",
+				CH:   "https://ch.example.com",
+			},
+		}, nil
+	}
+
+	mockDomainAPI := &api.MockDomainAPI{
+		DeleteDryRunFunc: func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, domainID string) (*api.DomainDeletionCheck, error) {
+			return nil, &api.DomainDeletionConflictError{
+				Reason: api.DomainConflictReasonInUse,
+				Connections: []api.DomainConnectionUsage{
+					{ConnectionID: "conn-1"},
+				},
+			}
+		},
+	}
+
+	service := NewDomainService(mockCfg, mockDomainAPI, &api.UserAPI{})
+	cmd := setupTestCommand()
+	cmd.Flags().String("domain-id", "", "Domain ID")
+	cmd.Flags().Bool("dry-run", false, "Evaluate the deletion without performing it")
+	cmd.Flags().Set("domain-id", "domain-blocked")
+	cmd.Flags().Set("dry-run", "true")
+
+	err := service.Delete(cmd, nil)
+	if err != nil {
+		t.Fatalf("Expected no error from a blocked dry run, got %v", err)
+	}
+
+	output := cmd.OutOrStdout().(*bytes.Buffer).String()
+	if !strings.Contains(output, "- connection conn-1 (tenant unknown tenant)") {
+		t.Fatalf("Expected the unknown tenant placeholder, got %q", output)
+	}
+	if strings.Contains(output, "(tenant ,") || strings.Contains(output, "gateways: )") {
+		t.Fatalf("Expected no empty label fragments, got %q", output)
 	}
 }
 

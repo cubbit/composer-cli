@@ -1,7 +1,7 @@
 # Cubbit CLI
 
 [![Go Version](https://img.shields.io/badge/Go-1.24+-blue.svg)](https://golang.org/)
-[![Version](https://img.shields.io/github/package-json/v/cubbit/composer-cli)](https://github.com/cubbit/composer-cli/releases)
+[![Version](https://img.shields.io/github/v/tag/cubbit/composer-cli?label=version)](https://github.com/cubbit/composer-cli/releases)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 The official Cubbit CLI (Command-Line Interface) for managing your DS3 composer infrastructure.
@@ -37,7 +37,7 @@ Download the latest release for your platform from our [releases page](https://g
 Install directly using Go's package manager:
 
 ```bash
-go install github.com/cubbit/composer-cli@latest
+go install github.com/cubbit/composer-cli/v2/cmd/ds3-composer@latest
 ```
 
 This will download, compile, and install the `ds3-composer` binary to your `$GOPATH/bin` directory. Make sure `$GOPATH/bin` is in your system's PATH.
@@ -53,10 +53,10 @@ This will download, compile, and install the `ds3-composer` binary to your `$GOP
 2. **Build the CLI:**
    ```bash
    # Build for current platform
-   go build -o build/ds3-composer .
+   go build -o build/ds3-composer ./cmd/ds3-composer
 
    # Cross-compile for specific platform (example for macOS)
-   env GOOS=darwin GOARCH=amd64 go build -o build/ds3-composer .
+   env GOOS=darwin GOARCH=amd64 go build -o build/ds3-composer ./cmd/ds3-composer
    ```
 
 3. **Install to your PATH:**

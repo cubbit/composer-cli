@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cubbit/composer-cli/src/api"
-	"github.com/cubbit/composer-cli/src/configuration/configuration_models"
-	servicegateway "github.com/cubbit/composer-cli/src/service/gateway"
+	"github.com/cubbit/composer-cli/v2/src/api"
+	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_models"
+	servicegateway "github.com/cubbit/composer-cli/v2/src/service/gateway"
 )
 
 func setupGatewayUpdateIntegrationCommand(gatewayService servicegateway.GatewayServiceInterface) (*bytes.Buffer, func([]string) error) {

@@ -3,8 +3,8 @@ package cmd_gateway
 import (
 	"bytes"
 
-	"github.com/cubbit/composer-cli/src/api"
-	servicegateway "github.com/cubbit/composer-cli/src/service/gateway"
+	"github.com/cubbit/composer-cli/v2/src/api"
+	servicegateway "github.com/cubbit/composer-cli/v2/src/service/gateway"
 )
 
 const (

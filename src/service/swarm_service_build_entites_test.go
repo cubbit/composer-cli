@@ -3,7 +3,7 @@ package service
 import (
 	"testing"
 
-	"github.com/cubbit/composer-cli/src/api"
+	"github.com/cubbit/composer-cli/v2/src/api"
 )
 
 func TestBuildNexuses_PhysicalClusters(t *testing.T) {

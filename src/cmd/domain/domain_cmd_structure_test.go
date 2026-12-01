@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cubbit/composer-cli/src/service"
+	"github.com/cubbit/composer-cli/v2/src/service"
 	"github.com/spf13/cobra"
 )
 
@@ -210,6 +210,50 @@ func TestDomainSubCmd_Structure_Delete_MissingDomainID(t *testing.T) {
 
 	if !strings.Contains(err.Error(), "required flag(s) \"domain-id\" not set") {
 		t.Fatalf("Expected error message to indicate missing required flags, got: %v", err)
+	}
+}
+
+func TestDomainSubCmd_Structure_Delete_DryRunFlag(t *testing.T) {
+	domainCmd := NewDomainCmd(service.NewDomainServiceMock())
+
+	domainDeleteCmd, _, err := domainCmd.Find([]string{"delete"})
+	if err != nil {
+		t.Fatalf("Expected to find the delete command, got %v", err)
+	}
+
+	dryRun, err := domainDeleteCmd.Flags().GetBool("dry-run")
+	if err != nil {
+		t.Fatalf("Expected a registered --dry-run flag, got %v", err)
+	}
+	if dryRun {
+		t.Fatal("Expected --dry-run to default to false")
+	}
+}
+
+func TestDomainSubCmd_Structure_Delete_RejectsPositionalArgs(t *testing.T) {
+	mockService := service.NewDomainServiceMock()
+
+	mockService.DeleteFunc = func(cmd *cobra.Command, args []string) error {
+		return nil
+	}
+
+	domainCmd := NewDomainCmd(mockService)
+
+	commandOutput := new(bytes.Buffer)
+	domainCmd.SetOut(commandOutput)
+	domainCmd.SetErr(commandOutput)
+	domainCmd.SetArgs([]string{
+		"delete",
+		"domain-id-as-positional-arg",
+	})
+
+	err := domainCmd.Execute()
+	if err == nil {
+		t.Fatal("Expected an error when positional arguments are provided")
+	}
+
+	if !strings.Contains(err.Error(), "unknown command") && !strings.Contains(err.Error(), "does not accept") {
+		t.Fatalf("Expected the positional argument to be rejected, got: %v", err)
 	}
 }
 

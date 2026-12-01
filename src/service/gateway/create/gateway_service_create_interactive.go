@@ -6,11 +6,11 @@ import (
 	"strings"
 	"time"
 
-	api "github.com/cubbit/composer-cli/src/api"
-	"github.com/cubbit/composer-cli/src/configuration/configuration_models"
-	"github.com/cubbit/composer-cli/utils"
-	"github.com/cubbit/composer-cli/utils/interactive"
-	"github.com/cubbit/composer-cli/utils/interactive/tui/input"
+	api "github.com/cubbit/composer-cli/v2/src/api"
+	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_models"
+	"github.com/cubbit/composer-cli/v2/utils"
+	"github.com/cubbit/composer-cli/v2/utils/interactive"
+	"github.com/cubbit/composer-cli/v2/utils/interactive/tui/input"
 	"github.com/spf13/cobra"
 )
 
@@ -157,7 +157,7 @@ func promptForGatewayCreate(
 			endpoints,
 			apiKey,
 			organizationID,
-			api.WithProfileType("not-it", api.LocationProfileGateway),
+			api.WithProfileType(api.LocationProfileFilterOpNotIn, api.LocationProfileGateway),
 		)
 		h.Stop()
 		if err != nil {

@@ -1,23 +1,23 @@
 package cmd
 
 import (
-	cmd_auth "github.com/cubbit/composer-cli/src/cmd/auth"
-	cmd_config "github.com/cubbit/composer-cli/src/cmd/config"
-	cmd_docs "github.com/cubbit/composer-cli/src/cmd/docs"
-	cmd_domain "github.com/cubbit/composer-cli/src/cmd/domain"
-	cmd_gateway "github.com/cubbit/composer-cli/src/cmd/gateway"
-	cmd_iam "github.com/cubbit/composer-cli/src/cmd/iam"
-	cmd_infrastructure "github.com/cubbit/composer-cli/src/cmd/infrastructure"
-	cmd_operator "github.com/cubbit/composer-cli/src/cmd/operator"
-	cmd_swarm "github.com/cubbit/composer-cli/src/cmd/swarm"
-	cmd_tenant "github.com/cubbit/composer-cli/src/cmd/tenant"
-	cmd_version "github.com/cubbit/composer-cli/src/cmd/version"
-	"github.com/cubbit/composer-cli/src/configuration/configuration_handler"
-	"github.com/cubbit/composer-cli/src/service"
-	api_key_service "github.com/cubbit/composer-cli/src/service/api_key"
-	gateway_service "github.com/cubbit/composer-cli/src/service/gateway"
-	tenant_service "github.com/cubbit/composer-cli/src/service/tenant"
-	user_service "github.com/cubbit/composer-cli/src/service/user"
+	cmd_auth "github.com/cubbit/composer-cli/v2/src/cmd/auth"
+	cmd_config "github.com/cubbit/composer-cli/v2/src/cmd/config"
+	cmd_docs "github.com/cubbit/composer-cli/v2/src/cmd/docs"
+	cmd_domain "github.com/cubbit/composer-cli/v2/src/cmd/domain"
+	cmd_gateway "github.com/cubbit/composer-cli/v2/src/cmd/gateway"
+	cmd_iam "github.com/cubbit/composer-cli/v2/src/cmd/iam"
+	cmd_infrastructure "github.com/cubbit/composer-cli/v2/src/cmd/infrastructure"
+	cmd_operator "github.com/cubbit/composer-cli/v2/src/cmd/operator"
+	cmd_swarm "github.com/cubbit/composer-cli/v2/src/cmd/swarm"
+	cmd_tenant "github.com/cubbit/composer-cli/v2/src/cmd/tenant"
+	cmd_version "github.com/cubbit/composer-cli/v2/src/cmd/version"
+	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_handler"
+	"github.com/cubbit/composer-cli/v2/src/service"
+	api_key_service "github.com/cubbit/composer-cli/v2/src/service/api_key"
+	gateway_service "github.com/cubbit/composer-cli/v2/src/service/gateway"
+	tenant_service "github.com/cubbit/composer-cli/v2/src/service/tenant"
+	user_service "github.com/cubbit/composer-cli/v2/src/service/user"
 	"github.com/spf13/cobra"
 )
 
@@ -55,7 +55,7 @@ func NewRootCommand(
 
 	// Persistent flags (available to all subcommands)
 	rootCommand.PersistentFlags().String("config-path", "", "Path to configuration file (default is $HOME/.config/cubbit/config.toml)")
-	rootCommand.PersistentFlags().String("profile", "", "Profile Configuration")
+	rootCommand.PersistentFlags().String("profile", "", "Profile to use for the command (default: use active profile)")
 	rootCommand.PersistentFlags().String("output", "human", "Output format: human (default), json, yaml")
 	rootCommand.PersistentFlags().Bool("no-headers", false, "Suppress table headers in human output (for easier scripting)")
 	rootCommand.PersistentFlags().Bool("quiet", false, "Minimize stdout for CI/CD workflows (no table output, just essentials)")

@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/cubbit/composer-cli/src/api"
-	"github.com/cubbit/composer-cli/src/configuration/configuration_handler"
-	"github.com/cubbit/composer-cli/utils/printer"
-	"github.com/cubbit/composer-cli/utils/printer/tree"
+	"github.com/cubbit/composer-cli/v2/src/api"
+	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_handler"
+	"github.com/cubbit/composer-cli/v2/utils/printer"
+	"github.com/cubbit/composer-cli/v2/utils/printer/tree"
 	"github.com/spf13/cobra"
 )
 

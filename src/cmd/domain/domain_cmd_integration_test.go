@@ -2,18 +2,21 @@ package cmd_domain
 
 import (
 	"bytes"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
-	api "github.com/cubbit/composer-cli/src/api"
-	"github.com/cubbit/composer-cli/src/configuration/configuration_handler"
-	"github.com/cubbit/composer-cli/src/configuration/configuration_models"
-	"github.com/cubbit/composer-cli/src/service"
+	api "github.com/cubbit/composer-cli/v2/src/api"
+	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_handler"
+	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_models"
+	"github.com/cubbit/composer-cli/v2/src/service"
 	"github.com/spf13/cobra"
 )
 
-func createTestDomainCmd(mockAPI *api.MockDomainAPI) (*cobra.Command, *bytes.Buffer) {
+// newTestDomainRootCmd builds the domain command tree over a mock API, without wiring
+// the output writers.
+func newTestDomainRootCmd(mockAPI *api.MockDomainAPI) *cobra.Command {
 	mockCfg := configuration_handler.NewMockConfigurationHandler()
 	mockCfg.GetActiveProfileFunc = func() (configuration_models.ProfileV2, error) {
 		return configuration_models.ProfileV2{
@@ -31,13 +34,30 @@ func createTestDomainCmd(mockAPI *api.MockDomainAPI) (*cobra.Command, *bytes.Buf
 	rootCmd.PersistentFlags().Bool("quiet", false, "Minimize stdout for CI/CD workflows")
 	rootCmd.PersistentFlags().Bool("silent", false, "Redirect all output to /dev/null")
 
-	domainCmd := NewDomainCmd(svc)
-	rootCmd.AddCommand(domainCmd)
+	rootCmd.AddCommand(NewDomainCmd(svc))
+
+	return rootCmd
+}
+
+func createTestDomainCmd(mockAPI *api.MockDomainAPI) (*cobra.Command, *bytes.Buffer) {
+	rootCmd := newTestDomainRootCmd(mockAPI)
 
 	buf := new(bytes.Buffer)
 	rootCmd.SetOut(buf)
 	rootCmd.SetErr(buf)
 	return rootCmd, buf
+}
+
+// createTestDomainCmdStreams wires distinct stdout and stderr buffers so the delete tests
+// can assert which stream carries a message.
+func createTestDomainCmdStreams(mockAPI *api.MockDomainAPI) (*cobra.Command, *bytes.Buffer, *bytes.Buffer) {
+	rootCmd := newTestDomainRootCmd(mockAPI)
+
+	outBuf := new(bytes.Buffer)
+	errBuf := new(bytes.Buffer)
+	rootCmd.SetOut(outBuf)
+	rootCmd.SetErr(errBuf)
+	return rootCmd, outBuf, errBuf
 }
 
 func TestDomainIntegration_Create_HumanOutput(t *testing.T) {
@@ -449,6 +469,410 @@ func TestDomainIntegration_Delete_AliasRM(t *testing.T) {
 	expected := "Domain domain-to-rm deleted successfully\n"
 	if buf.String() != expected {
 		t.Fatalf("Expected output via rm alias, got %q", buf.String())
+	}
+}
+
+func TestDomainIntegration_Delete_DryRun_CanBeDeleted_HumanOutput(t *testing.T) {
+	mockAPI := &api.MockDomainAPI{
+		DeleteDryRunFunc: func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, domainID string) (*api.DomainDeletionCheck, error) {
+			return &api.DomainDeletionCheck{CanDelete: true}, nil
+		},
+	}
+
+	cmd, outBuf, errBuf := createTestDomainCmdStreams(mockAPI)
+	cmd.SetArgs([]string{"domain", "delete", "--domain-id", "domain-deletable", "--dry-run"})
+
+	err := cmd.Execute()
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	expected := "Domain domain-deletable can be deleted\n"
+	if outBuf.String() != expected {
+		t.Fatalf("Expected output %q, got %q", expected, outBuf.String())
+	}
+	if errBuf.Len() != 0 {
+		t.Fatalf("Expected an empty error stream, got %q", errBuf.String())
+	}
+}
+
+func TestDomainIntegration_Delete_DryRun_Blocked_HumanOutput(t *testing.T) {
+	mockAPI := &api.MockDomainAPI{
+		DeleteDryRunFunc: func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, domainID string) (*api.DomainDeletionCheck, error) {
+			return nil, &api.DomainDeletionConflictError{
+				Reason: api.DomainConflictReasonInUse,
+				Connections: []api.DomainConnectionUsage{
+					{
+						ConnectionID: "conn-1",
+						Tenant:       api.DomainConnectionTenant{ID: "tenant-1", Name: "Acme Corp"},
+						Gateways:     []api.DomainConnectionGateway{{ID: "gw-1", Name: "gateway-1"}},
+					},
+				},
+			}
+		},
+	}
+
+	cmd, outBuf, errBuf := createTestDomainCmdStreams(mockAPI)
+	cmd.SetArgs([]string{"domain", "delete", "--domain-id", "domain-blocked", "--dry-run"})
+
+	// A blocked dry run reports the connections as data: the check itself succeeded.
+	err := cmd.Execute()
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	expected := strings.TrimSpace(`
+Domain domain-blocked cannot be deleted: it is referenced by 1 tenant connection
+- connection conn-1 (tenant Acme Corp, gateways: gateway-1)
+Delete the tenant connection(s) using this domain, then retry
+`)
+
+	if strings.TrimSpace(outBuf.String()) != expected {
+		t.Fatalf("Expected output:\n%s\n\nactual:\n%s", expected, strings.TrimSpace(outBuf.String()))
+	}
+	if errBuf.Len() != 0 {
+		t.Fatalf("Expected an empty error stream, got %q", errBuf.String())
+	}
+}
+
+func TestDomainIntegration_Delete_Blocked_ReportsOnStderrExitsZero(t *testing.T) {
+	mockAPI := &api.MockDomainAPI{
+		DeleteFunc: func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, domainID string) error {
+			return &api.DomainDeletionConflictError{
+				Reason: api.DomainConflictReasonInUse,
+				Connections: []api.DomainConnectionUsage{
+					{
+						ConnectionID: "conn-1",
+						Tenant:       api.DomainConnectionTenant{ID: "tenant-1", Name: "Acme Corp"},
+						Gateways:     []api.DomainConnectionGateway{{ID: "gw-1", Name: "gateway-1"}},
+					},
+				},
+			}
+		},
+	}
+
+	cmd, outBuf, errBuf := createTestDomainCmdStreams(mockAPI)
+	cmd.SetArgs([]string{"domain", "delete", "--domain-id", "domain-blocked"})
+
+	// Follows the CLI convention (Run + PrintErrorWithWriter): a failed delete reports
+	// the rendered message on stderr and exits 0, like the sibling domain subcommands.
+	err := cmd.Execute()
+	if err != nil {
+		t.Fatalf("Expected no error from Execute (Run doesn't return errors), got %v", err)
+	}
+
+	if outBuf.Len() != 0 {
+		t.Fatalf("Expected an empty stdout on a failed deletion, got %q", outBuf.String())
+	}
+
+	errorOutput := errBuf.String()
+	if !strings.Contains(errorOutput, "Domain domain-blocked cannot be deleted") {
+		t.Fatalf("Expected the blocked message on the error stream, got %q", errorOutput)
+	}
+	for _, expected := range []string{"conn-1", "Acme Corp", "gateway-1", "Delete the tenant connection(s)"} {
+		if !strings.Contains(errorOutput, expected) {
+			t.Fatalf("Expected the blocking details %q on the error stream, got %q", expected, errorOutput)
+		}
+	}
+	// The actionable message must be rendered, not a raw status-code mismatch, and the
+	// error is printed by the command itself, without cobra's usage dump.
+	if strings.Contains(errorOutput, "expected status") || strings.Contains(errorOutput, "expected 204") {
+		t.Fatalf("Expected an actionable message instead of a raw status mismatch, got %q", errorOutput)
+	}
+	if strings.Contains(errorOutput, "Usage:") {
+		t.Fatalf("Expected no usage dump on a failed deletion, got %q", errorOutput)
+	}
+}
+
+// TestDomainIntegration_Delete_UnrelatedConflictKeepsServerMessage pins that a 409 which
+// is not a domain usage conflict is rendered as a plain error: no blocked-deletion advice
+// is invented for it.
+func TestDomainIntegration_Delete_UnrelatedConflictKeepsServerMessage(t *testing.T) {
+	mockAPI := &api.MockDomainAPI{
+		DeleteFunc: func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, domainID string) error {
+			return errors.New("unexpected status 409: another operation is in progress")
+		},
+	}
+
+	cmd, outBuf, errBuf := createTestDomainCmdStreams(mockAPI)
+	cmd.SetArgs([]string{"domain", "delete", "--domain-id", "domain-busy"})
+
+	err := cmd.Execute()
+	if err != nil {
+		t.Fatalf("Expected no error from Execute (Run doesn't return errors), got %v", err)
+	}
+
+	if outBuf.Len() != 0 {
+		t.Fatalf("Expected an empty stdout, got %q", outBuf.String())
+	}
+
+	errorOutput := errBuf.String()
+	if !strings.Contains(errorOutput, "unexpected status 409: another operation is in progress") {
+		t.Fatalf("Expected the server message on the error stream, got %q", errorOutput)
+	}
+	if strings.Contains(errorOutput, "Delete the tenant connection(s)") ||
+		strings.Contains(errorOutput, "cannot be deleted: it is referenced by") {
+		t.Fatalf("Expected no blocked-deletion advice for an unrelated conflict, got %q", errorOutput)
+	}
+}
+
+func TestDomainIntegration_Delete_DryRun_JSONOutput(t *testing.T) {
+	mockAPI := &api.MockDomainAPI{
+		DeleteDryRunFunc: func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, domainID string) (*api.DomainDeletionCheck, error) {
+			return &api.DomainDeletionCheck{CanDelete: true}, nil
+		},
+	}
+
+	cmd, outBuf, _ := createTestDomainCmdStreams(mockAPI)
+	cmd.SetArgs([]string{"domain", "delete", "--domain-id", "domain-json", "--dry-run", "--output", "json"})
+
+	err := cmd.Execute()
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	output := outBuf.String()
+	if !strings.Contains(output, `"can_delete": true`) {
+		t.Fatalf("Expected json output to contain can_delete, got %q", output)
+	}
+}
+
+func TestDomainIntegration_Delete_DryRun_Blocked_JSONOutput(t *testing.T) {
+	mockAPI := &api.MockDomainAPI{
+		DeleteDryRunFunc: func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, domainID string) (*api.DomainDeletionCheck, error) {
+			return nil, &api.DomainDeletionConflictError{
+				Reason: api.DomainConflictReasonInUse,
+				Connections: []api.DomainConnectionUsage{
+					{
+						ConnectionID: "conn-1",
+						Tenant:       api.DomainConnectionTenant{ID: "tenant-1", Name: "Acme Corp"},
+						Gateways:     []api.DomainConnectionGateway{{ID: "gw-1", Name: "gateway-1"}},
+					},
+				},
+			}
+		},
+	}
+
+	cmd, outBuf, _ := createTestDomainCmdStreams(mockAPI)
+	cmd.SetArgs([]string{"domain", "delete", "--domain-id", "domain-blocked-json", "--dry-run", "--output", "json"})
+
+	err := cmd.Execute()
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	// Both dry-run answers share one machine-readable shape.
+	output := outBuf.String()
+	for _, expected := range []string{`"can_delete": false`, `"reason": "domain_in_use"`, `"connections": [`, `"connection_id": "conn-1"`, `"name": "Acme Corp"`} {
+		if !strings.Contains(output, expected) {
+			t.Fatalf("Expected json output to contain %q, got %q", expected, output)
+		}
+	}
+}
+
+func TestDomainIntegration_Delete_DryRun_Blocked_MultipleConnections_HumanOutput(t *testing.T) {
+	mockAPI := &api.MockDomainAPI{
+		DeleteDryRunFunc: func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, domainID string) (*api.DomainDeletionCheck, error) {
+			return nil, &api.DomainDeletionConflictError{
+				Reason: api.DomainConflictReasonInUse,
+				Connections: []api.DomainConnectionUsage{
+					{
+						ConnectionID: "conn-1",
+						Tenant:       api.DomainConnectionTenant{ID: "tenant-1", Name: "Acme Corp"},
+						Gateways:     []api.DomainConnectionGateway{{ID: "gw-1", Name: "gateway-1"}},
+					},
+					{
+						ConnectionID: "conn-2",
+						Tenant:       api.DomainConnectionTenant{ID: "tenant-2", Name: "Globex"},
+						Gateways:     []api.DomainConnectionGateway{{ID: "gw-2", Name: "north-gw"}, {ID: "gw-3", Name: "south-gw"}},
+					},
+				},
+			}
+		},
+	}
+
+	cmd, outBuf, _ := createTestDomainCmdStreams(mockAPI)
+	cmd.SetArgs([]string{"domain", "delete", "--domain-id", "domain-blocked", "--dry-run"})
+
+	err := cmd.Execute()
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	expected := strings.TrimSpace(`
+Domain domain-blocked cannot be deleted: it is referenced by 2 tenant connections
+- connection conn-1 (tenant Acme Corp, gateways: gateway-1)
+- connection conn-2 (tenant Globex, gateways: north-gw, south-gw)
+Delete the tenant connection(s) using this domain, then retry
+`)
+
+	if strings.TrimSpace(outBuf.String()) != expected {
+		t.Fatalf("Expected output:\n%s\n\nactual:\n%s", expected, strings.TrimSpace(outBuf.String()))
+	}
+}
+
+// TestDomainIntegration_Delete_DryRun_BlockedWithoutConnections pins the neutral rendering
+// of a blocked dry run whose conflict carries the domain_in_use reason but no connections:
+// no contradictory "0 tenant connection" line.
+func TestDomainIntegration_Delete_DryRun_BlockedWithoutConnections_HumanOutput(t *testing.T) {
+	mockAPI := &api.MockDomainAPI{
+		DeleteDryRunFunc: func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, domainID string) (*api.DomainDeletionCheck, error) {
+			return nil, &api.DomainDeletionConflictError{Reason: api.DomainConflictReasonInUse}
+		},
+	}
+
+	cmd, outBuf, errBuf := createTestDomainCmdStreams(mockAPI)
+	cmd.SetArgs([]string{"domain", "delete", "--domain-id", "domain-blocked-empty", "--dry-run"})
+
+	err := cmd.Execute()
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	expected := strings.TrimSpace(`
+Domain domain-blocked-empty cannot be deleted: the deletion is blocked
+Delete the tenant connection(s) using this domain, then retry
+`)
+
+	if strings.TrimSpace(outBuf.String()) != expected {
+		t.Fatalf("Expected output:\n%s\n\nactual:\n%s", expected, strings.TrimSpace(outBuf.String()))
+	}
+	if strings.Contains(outBuf.String(), "0 tenant connection") {
+		t.Fatalf("Expected no contradictory zero-connection line, got %q", outBuf.String())
+	}
+	if errBuf.Len() != 0 {
+		t.Fatalf("Expected an empty error stream, got %q", errBuf.String())
+	}
+}
+
+// TestDomainIntegration_Delete_DryRun_BlockedWithoutConnections_JSONOutput pins the json
+// shape of a conflict with the domain_in_use reason but no connections: can_delete false
+// and the reason, nothing else.
+func TestDomainIntegration_Delete_DryRun_BlockedWithoutConnections_JSONOutput(t *testing.T) {
+	mockAPI := &api.MockDomainAPI{
+		DeleteDryRunFunc: func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, domainID string) (*api.DomainDeletionCheck, error) {
+			return nil, &api.DomainDeletionConflictError{Reason: api.DomainConflictReasonInUse}
+		},
+	}
+
+	cmd, outBuf, _ := createTestDomainCmdStreams(mockAPI)
+	cmd.SetArgs([]string{"domain", "delete", "--domain-id", "domain-blocked-empty", "--dry-run", "--output", "json"})
+
+	err := cmd.Execute()
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	output := outBuf.String()
+	if !strings.Contains(output, `"can_delete": false`) {
+		t.Fatalf("Expected can_delete false, got %q", output)
+	}
+	if !strings.Contains(output, `"reason": "domain_in_use"`) {
+		t.Fatalf("Expected the server-provided reason, got %q", output)
+	}
+	if strings.Contains(output, "connections") {
+		t.Fatalf("Expected no fabricated connections, got %q", output)
+	}
+}
+
+func TestDomainIntegration_Delete_DryRun_YAMLOutput(t *testing.T) {
+	mockAPI := &api.MockDomainAPI{
+		DeleteDryRunFunc: func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, domainID string) (*api.DomainDeletionCheck, error) {
+			return &api.DomainDeletionCheck{CanDelete: true}, nil
+		},
+	}
+
+	cmd, outBuf, _ := createTestDomainCmdStreams(mockAPI)
+	cmd.SetArgs([]string{"domain", "delete", "--domain-id", "domain-yaml", "--dry-run", "--output", "yaml"})
+
+	err := cmd.Execute()
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	output := outBuf.String()
+	if !strings.Contains(output, "can_delete: true") {
+		t.Fatalf("Expected yaml output to contain can_delete, got %q", output)
+	}
+	if strings.Contains(output, "reason") || strings.Contains(output, "connections") {
+		t.Fatalf("Expected the deletable yaml answer with no reason/connections, got %q", output)
+	}
+}
+
+// TestDomainIntegration_Delete_DryRun_Blocked_MissingLabels_HumanOutput pins the human
+// rendering when a blocking connection carries neither tenant fields nor gateways.
+func TestDomainIntegration_Delete_DryRun_Blocked_MissingLabels_HumanOutput(t *testing.T) {
+	mockAPI := &api.MockDomainAPI{
+		DeleteDryRunFunc: func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, domainID string) (*api.DomainDeletionCheck, error) {
+			return nil, &api.DomainDeletionConflictError{
+				Reason: api.DomainConflictReasonInUse,
+				Connections: []api.DomainConnectionUsage{
+					{ConnectionID: "conn-1"},
+				},
+			}
+		},
+	}
+
+	cmd, outBuf, errBuf := createTestDomainCmdStreams(mockAPI)
+	cmd.SetArgs([]string{"domain", "delete", "--domain-id", "domain-blocked", "--dry-run"})
+
+	err := cmd.Execute()
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	expected := strings.TrimSpace(`
+Domain domain-blocked cannot be deleted: it is referenced by 1 tenant connection
+- connection conn-1 (tenant unknown tenant)
+Delete the tenant connection(s) using this domain, then retry
+`)
+
+	if strings.TrimSpace(outBuf.String()) != expected {
+		t.Fatalf("Expected output:\n%s\n\nactual:\n%s", expected, strings.TrimSpace(outBuf.String()))
+	}
+	if strings.Contains(outBuf.String(), "(tenant ,") || strings.Contains(outBuf.String(), "gateways: )") {
+		t.Fatalf("Expected no empty label fragments, got %q", outBuf.String())
+	}
+	if errBuf.Len() != 0 {
+		t.Fatalf("Expected an empty error stream, got %q", errBuf.String())
+	}
+}
+
+// TestDomainIntegration_Delete_DryRun_Blocked_YAMLOutput pins the yaml shape of a blocked
+// dry run: a connection without a subdomain must not emit a null subdomain key.
+func TestDomainIntegration_Delete_DryRun_Blocked_YAMLOutput(t *testing.T) {
+	mockAPI := &api.MockDomainAPI{
+		DeleteDryRunFunc: func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, domainID string) (*api.DomainDeletionCheck, error) {
+			return nil, &api.DomainDeletionConflictError{
+				Reason: api.DomainConflictReasonInUse,
+				Connections: []api.DomainConnectionUsage{
+					{
+						ConnectionID: "conn-1",
+						Tenant:       api.DomainConnectionTenant{ID: "tenant-1", Name: "Acme Corp"},
+						Domain:       api.DomainConnectionDomain{ID: "domain-blocked", Name: "app.mycompany.com"},
+						Gateways:     []api.DomainConnectionGateway{{ID: "gw-1", Name: "gateway-1"}},
+					},
+				},
+			}
+		},
+	}
+
+	cmd, outBuf, _ := createTestDomainCmdStreams(mockAPI)
+	cmd.SetArgs([]string{"domain", "delete", "--domain-id", "domain-blocked", "--dry-run", "--output", "yaml"})
+
+	err := cmd.Execute()
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	output := outBuf.String()
+	for _, expected := range []string{"can_delete: false", "reason: domain_in_use", "connection_id: conn-1"} {
+		if !strings.Contains(output, expected) {
+			t.Fatalf("Expected yaml output to contain %q, got %q", expected, output)
+		}
+	}
+	if strings.Contains(output, "subdomain") {
+		t.Fatalf("Expected no subdomain key for a connection without a subdomain, got %q", output)
 	}
 }
 

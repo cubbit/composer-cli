@@ -3,7 +3,7 @@ package service
 import (
 	"fmt"
 
-	"github.com/cubbit/composer-cli/src/api"
+	"github.com/cubbit/composer-cli/v2/src/api"
 )
 
 type AggregateClusterView struct {

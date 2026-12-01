@@ -2,13 +2,14 @@ package service
 
 import (
 	"bytes"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
 
-	api "github.com/cubbit/composer-cli/src/api"
-	"github.com/cubbit/composer-cli/src/configuration/configuration_handler"
-	"github.com/cubbit/composer-cli/src/configuration/configuration_models"
+	api "github.com/cubbit/composer-cli/v2/src/api"
+	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_handler"
+	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_models"
 )
 
 func TestSwarmService_Describe_WithPositionalID_Human(t *testing.T) {
@@ -466,4 +467,287 @@ func TestSwarmService_List_Pagination(t *testing.T) {
 
 func TestSwarmService_InterfaceCompliance(t *testing.T) {
 	var _ SwarmServiceInterface = SwarmService{}
+}
+
+func TestNodesNeededForDisks(t *testing.T) {
+	tests := []struct {
+		name     string
+		disks    int
+		perNode  int
+		expected int
+	}{
+		{name: "exact division", disks: 6, perNode: 3, expected: 2},
+		{name: "rounds up", disks: 5, perNode: 3, expected: 2},
+		{name: "one disk", disks: 1, perNode: 5, expected: 1},
+		{name: "uses all nodes", disks: 15, perNode: 3, expected: 5},
+		{name: "no disks", disks: 0, perNode: 3, expected: 0},
+		{name: "no per node capacity", disks: 5, perNode: 0, expected: 0},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := nodesNeededForDisks(tt.disks, tt.perNode); got != tt.expected {
+				t.Errorf("nodesNeededForDisks(%d, %d) = %d, want %d", tt.disks, tt.perNode, got, tt.expected)
+			}
+		})
+	}
+}
+
+func TestRedundancyOverhead(t *testing.T) {
+	tests := []struct {
+		name           string
+		outerN, outerK int
+		innerN, innerK int
+		expected       float64
+	}{
+		{name: "single location 3+2", outerN: 1, outerK: 0, innerN: 3, innerK: 2, expected: 5.0 / 3.0},
+		{name: "single location 5+1", outerN: 1, outerK: 0, innerN: 5, innerK: 1, expected: 6.0 / 5.0},
+		{name: "geo and local", outerN: 3, outerK: 2, innerN: 4, innerK: 2, expected: (5.0 / 3.0) * (6.0 / 4.0)},
+		{name: "no geo redundancy", outerN: 0, outerK: 0, innerN: 3, innerK: 2, expected: 0},
+		{name: "no local redundancy", outerN: 1, outerK: 0, innerN: 0, innerK: 0, expected: 0},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := redundancyOverhead(tt.outerN, tt.outerK, tt.innerN, tt.innerK)
+			if diff := got - tt.expected; diff < -1e-9 || diff > 1e-9 {
+				t.Errorf("redundancyOverhead(%d, %d, %d, %d) = %f, want %f", tt.outerN, tt.outerK, tt.innerN, tt.innerK, got, tt.expected)
+			}
+		})
+	}
+}
+
+func TestFormatRCPreview(t *testing.T) {
+	rc := api.RedundancyClassRequest{
+		Name:              "rc-strong",
+		OuterN:            1,
+		OuterK:            0,
+		InnerN:            3,
+		InnerK:            2,
+		AntiAffinityGroup: 3,
+	}
+
+	want := "Name: rc-strong\n" +
+		"Geo N+K: 1+0   Local N+K: 3+2   AAG: 3\n" +
+		"Overhead: 1.67x\n" +
+		"Tolerates: 0 locations, 2 disks per location\n" +
+		"Locations: 1"
+
+	if got := formatRCPreview(rc, 1); got != want {
+		t.Errorf("formatRCPreview() =\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestFormatRCPreview_Pluralization(t *testing.T) {
+	rc := api.RedundancyClassRequest{
+		Name:              "rc-geo",
+		OuterN:            3,
+		OuterK:            1,
+		InnerN:            4,
+		InnerK:            2,
+		AntiAffinityGroup: 2,
+	}
+
+	want := "Name: rc-geo\n" +
+		"Geo N+K: 3+1   Local N+K: 4+2   AAG: 2\n" +
+		"Overhead: 2.00x\n" +
+		"Tolerates: 1 location, 2 disks per location\n" +
+		"Locations: 4"
+
+	if got := formatRCPreview(rc, 4); got != want {
+		t.Errorf("formatRCPreview() =\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestRedundancyClassCopy(t *testing.T) {
+	tests := []struct {
+		name string
+		got  string
+		want string
+	}{
+		{
+			name: "step 6.1 title",
+			got:  rcAAGTitle,
+			want: "Phase 2 - Redundancy Class Definition\nStep 6.1 of 9: Anti-affinity (AAG): max disks per node",
+		},
+		{
+			name: "step 6.1 question",
+			got:  fmt.Sprintf(rcAAGQuestionFmt, 5),
+			want: "Max disks per node?\n(Min: 1, Max: 5)",
+		},
+		{
+			name: "step 6.1 explanation",
+			got:  rcAAGExplanation,
+			want: "A cap, not a target: a node may provide fewer.",
+		},
+		{
+			name: "step 6.2 title",
+			got:  rcGeoKTitle,
+			want: "Phase 2 - Redundancy Class Definition\nStep 6.2 of 9: Geographical K",
+		},
+		{
+			name: "step 6.2 question",
+			got:  fmt.Sprintf(rcGeoKQuestionFmt, 0),
+			want: "Locations you can afford to lose?\n(Min: 0, Max: 0)",
+		},
+		{
+			name: "step 6.2 explanation",
+			got:  rcGeoKExplanation,
+			want: "Data survives losing this many locations.",
+		},
+		{
+			name: "step 6.2 hint singular",
+			got:  geoLocationsHint(1),
+			want: "Geographical N: 1 location must stay online.",
+		},
+		{
+			name: "step 6.2 hint plural",
+			got:  geoLocationsHint(3),
+			want: "Geographical N: 3 locations must stay online.",
+		},
+		{
+			name: "step 6.3 title",
+			got:  rcLocalNKTitle,
+			want: "Phase 2 - Redundancy Class Definition\nStep 6.3 of 9: Local N+K (disks per location)",
+		},
+		{
+			name: "step 6.3 question",
+			got:  fmt.Sprintf(rcLocalNKQuestionFmt, 15),
+			want: "Disks per location?\n(Min: 1, Max: 15)",
+		},
+		{
+			name: "step 6.3 explanation",
+			got:  rcLocalNKExplanation,
+			want: "Data + parity disks in each location.",
+		},
+		{
+			name: "step 6.3 hint rounds up",
+			got:  localNKHint(5, 3),
+			want: "2 nodes needed: 5 disks / max 3 per node",
+		},
+		{
+			name: "step 6.3 hint singular",
+			got:  localNKHint(1, 5),
+			want: "1 node needed: 1 disk / max 5 per node",
+		},
+		{
+			name: "step 6.4 title",
+			got:  rcLocalKTitle,
+			want: "Phase 2 - Redundancy Class Definition\nStep 6.4 of 9: Local K",
+		},
+		{
+			name: "step 6.4 question",
+			got:  fmt.Sprintf(rcLocalKQuestionFmt, 4),
+			want: "Disks you can lose in a location?\n(Min: 0, Max: 4)",
+		},
+		{
+			name: "step 6.4 explanation",
+			got:  rcLocalKExplanation,
+			want: "Safe only if they sit on different nodes.",
+		},
+		{
+			name: "step 6.4 hint",
+			got:  localKHint(3, 2, 2),
+			want: "Local N: 3 data disks + 2 parity.",
+		},
+		{
+			name: "step 6.4 hint singular",
+			got:  localNHint(1, 0),
+			want: "Local N: 1 data disk + 0 parity.",
+		},
+		{
+			name: "step 6.4 warning when aag exceeds k",
+			got:  localKHint(3, 2, 3),
+			want: "Local N: 3 data disks + 2 parity.\n⚠ AAG 3 > K 2: a node loss may erase more than K disks.",
+		},
+		{
+			name: "step 6.4 warning when k is zero",
+			got:  localKHint(5, 0, 2),
+			want: "Local N: 5 data disks + 0 parity.\n⚠ AAG 2 > K 0: a node loss may erase more than K disks.",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.got != tt.want {
+				t.Errorf("got %q, want %q", tt.got, tt.want)
+			}
+
+			assertLineWidth(t, tt.want, 60)
+		})
+	}
+}
+
+func TestFormatRCPreview_LongNameIsTruncated(t *testing.T) {
+	rc := api.RedundancyClassRequest{
+		Name:              strings.Repeat("n", 200),
+		OuterN:            1,
+		OuterK:            0,
+		InnerN:            3,
+		InnerK:            2,
+		AntiAffinityGroup: 3,
+	}
+
+	firstLine := strings.Split(formatRCPreview(rc, 1), "\n")[0]
+
+	if !strings.HasSuffix(firstLine, "…") {
+		t.Errorf("expected a truncated name, got %q", firstLine)
+	}
+
+	name := strings.TrimPrefix(firstLine, "Name: ")
+	if got := len([]rune(name)); got != rcPreviewNameLimit {
+		t.Errorf("truncated name is %d runes, want %d", got, rcPreviewNameLimit)
+	}
+
+	assertLineWidth(t, formatRCPreview(rc, 1), 60)
+}
+
+func TestDynamicCopyLineWidth(t *testing.T) {
+	rc := api.RedundancyClassRequest{
+		Name:              strings.Repeat("n", 200),
+		OuterN:            99,
+		OuterK:            99,
+		InnerN:            99,
+		InnerK:            99,
+		AntiAffinityGroup: 99,
+	}
+
+	assertLineWidth(t, formatRCPreview(rc, 99), 60)
+	assertLineWidth(t, localNKHint(999, 3), 60)
+	assertLineWidth(t, localNKHint(99999, 1), 60)
+	assertLineWidth(t, localKHint(99999, 99, 99), 60)
+	assertLineWidth(t, localKHint(99999, 1, 99), 60)
+	assertLineWidth(t, geoLocationsHint(99), 60)
+}
+
+func assertLineWidth(t *testing.T, value string, limit int) {
+	t.Helper()
+
+	for _, line := range strings.Split(value, "\n") {
+		if got := len([]rune(line)); got > limit {
+			t.Errorf("line %q is %d runes, want <= %d", line, got, limit)
+		}
+	}
+}
+
+func TestNodeFailureWarning(t *testing.T) {
+	tests := []struct {
+		name   string
+		aag    int
+		localK int
+		want   string
+	}{
+		{name: "aag above k", aag: 3, localK: 2, want: "⚠ AAG 3 > K 2: a node loss may erase more than K disks."},
+		{name: "aag above zero", aag: 2, localK: 0, want: "⚠ AAG 2 > K 0: a node loss may erase more than K disks."},
+		{name: "aag equals k", aag: 2, localK: 2, want: ""},
+		{name: "aag below k", aag: 1, localK: 2, want: ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := nodeFailureWarning(tt.aag, tt.localK); got != tt.want {
+				t.Errorf("nodeFailureWarning(%d, %d) = %q, want %q", tt.aag, tt.localK, got, tt.want)
+			}
+		})
+	}
 }

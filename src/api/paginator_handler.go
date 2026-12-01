@@ -3,7 +3,7 @@ package api
 import (
 	"strconv"
 
-	request_utils "github.com/cubbit/composer-cli/src/request_utils"
+	request_utils "github.com/cubbit/composer-cli/v2/src/request_utils"
 )
 
 type PaginatorHandlerOptions struct {

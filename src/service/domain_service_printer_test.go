@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cubbit/composer-cli/src/api"
+	"github.com/cubbit/composer-cli/v2/src/api"
 	"github.com/spf13/cobra"
 )
 

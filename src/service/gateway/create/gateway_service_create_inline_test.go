@@ -3,7 +3,7 @@ package create
 import (
 	"testing"
 
-	"github.com/cubbit/composer-cli/src/api"
+	"github.com/cubbit/composer-cli/v2/src/api"
 )
 
 func equalSwarmRC(a, b api.SwarmAndRedundancyClassV5) bool {

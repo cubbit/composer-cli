@@ -3,8 +3,8 @@ package cmd_tenant
 import (
 	"fmt"
 
-	servicetenant "github.com/cubbit/composer-cli/src/service/tenant"
-	"github.com/cubbit/composer-cli/utils"
+	servicetenant "github.com/cubbit/composer-cli/v2/src/service/tenant"
+	"github.com/cubbit/composer-cli/v2/utils"
 	"github.com/spf13/cobra"
 )
 

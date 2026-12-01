@@ -3,14 +3,14 @@ package tenant
 import (
 	"fmt"
 
-	"github.com/cubbit/composer-cli/constants"
-	api "github.com/cubbit/composer-cli/src/api"
-	"github.com/cubbit/composer-cli/src/configuration/configuration_handler"
-	"github.com/cubbit/composer-cli/src/service/tenant/create"
-	"github.com/cubbit/composer-cli/src/service/tenant/describe"
-	"github.com/cubbit/composer-cli/src/service/tenant/list"
-	listconnections "github.com/cubbit/composer-cli/src/service/tenant/list_connections"
-	verifyconnection "github.com/cubbit/composer-cli/src/service/tenant/verify_connection"
+	"github.com/cubbit/composer-cli/v2/constants"
+	api "github.com/cubbit/composer-cli/v2/src/api"
+	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_handler"
+	"github.com/cubbit/composer-cli/v2/src/service/tenant/create"
+	"github.com/cubbit/composer-cli/v2/src/service/tenant/describe"
+	"github.com/cubbit/composer-cli/v2/src/service/tenant/list"
+	listconnections "github.com/cubbit/composer-cli/v2/src/service/tenant/list_connections"
+	verifyconnection "github.com/cubbit/composer-cli/v2/src/service/tenant/verify_connection"
 	"github.com/spf13/cobra"
 )
 
@@ -50,7 +50,7 @@ func NewTenantService(
 }
 
 func (s TenantService) List(cmd *cobra.Command, args []string) error {
-	profile, err := s.configuration.GetActiveProfile()
+	profile, err := s.configuration.GetSelectedProfile()
 	if err != nil {
 		return fmt.Errorf("%s: %w", constants.ErrorLoadingConfig, err)
 	}
@@ -63,7 +63,7 @@ func (s TenantService) List(cmd *cobra.Command, args []string) error {
 }
 
 func (s TenantService) Describe(cmd *cobra.Command, args []string) error {
-	profile, err := s.configuration.GetActiveProfile()
+	profile, err := s.configuration.GetSelectedProfile()
 	if err != nil {
 		return fmt.Errorf("%s: %w", constants.ErrorLoadingConfig, err)
 	}
@@ -76,7 +76,7 @@ func (s TenantService) Describe(cmd *cobra.Command, args []string) error {
 }
 
 func (s TenantService) Create(cmd *cobra.Command, args []string) error {
-	profile, err := s.configuration.GetActiveProfile()
+	profile, err := s.configuration.GetSelectedProfile()
 	if err != nil {
 		return fmt.Errorf("%s: %w", constants.ErrorLoadingConfig, err)
 	}
@@ -97,7 +97,7 @@ func (s TenantService) Create(cmd *cobra.Command, args []string) error {
 }
 
 func (s TenantService) ListConnections(cmd *cobra.Command, args []string) error {
-	profile, err := s.configuration.GetActiveProfile()
+	profile, err := s.configuration.GetSelectedProfile()
 	if err != nil {
 		return fmt.Errorf("%s: %w", constants.ErrorLoadingConfig, err)
 	}
@@ -111,7 +111,7 @@ func (s TenantService) ListConnections(cmd *cobra.Command, args []string) error 
 }
 
 func (s TenantService) VerifyConnection(cmd *cobra.Command, args []string) error {
-	profile, err := s.configuration.GetActiveProfile()
+	profile, err := s.configuration.GetSelectedProfile()
 	if err != nil {
 		return fmt.Errorf("%s: %w", constants.ErrorLoadingConfig, err)
 	}

@@ -1,8 +1,8 @@
 package cmd_infrastructure
 
 import (
-	cmd_location "github.com/cubbit/composer-cli/src/cmd/infrastructure/location"
-	"github.com/cubbit/composer-cli/src/service"
+	cmd_location "github.com/cubbit/composer-cli/v2/src/cmd/infrastructure/location"
+	"github.com/cubbit/composer-cli/v2/src/service"
 	"github.com/spf13/cobra"
 )
 

@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cubbit/composer-cli/src/api"
-	"github.com/cubbit/composer-cli/src/configuration/configuration_models"
-	servicetenant "github.com/cubbit/composer-cli/src/service/tenant"
-	"github.com/cubbit/composer-cli/utils/interactive/interactive_tester"
+	"github.com/cubbit/composer-cli/v2/src/api"
+	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_models"
+	servicetenant "github.com/cubbit/composer-cli/v2/src/service/tenant"
+	"github.com/cubbit/composer-cli/v2/utils/interactive/interactive_tester"
 )
 
 func TestTenantSubCmd_Create_Interactive_Success(t *testing.T) {

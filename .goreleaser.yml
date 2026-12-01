@@ -2,14 +2,10 @@ version: 2
 project_name: ds3-composer
 builds:
   - id: "cli"
-    main: .
+    main: ./cmd/ds3-composer
     binary: ds3-composer
     ldflags:
       - -s -w
-      - -X main.version={{.Version}}
-      - -X main.commit={{.Commit}}
-      - -X main.date={{.Date}}
-      - -X main.builtBy=goreleaser
     env:
       - CGO_ENABLED=0
     goos:

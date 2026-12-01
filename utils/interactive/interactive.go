@@ -6,9 +6,9 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/cubbit/composer-cli/utils/interactive/tui/input"
-	"github.com/cubbit/composer-cli/utils/interactive/tui/status"
-	"github.com/cubbit/composer-cli/utils/printer/text"
+	"github.com/cubbit/composer-cli/v2/utils/interactive/tui/input"
+	"github.com/cubbit/composer-cli/v2/utils/interactive/tui/status"
+	"github.com/cubbit/composer-cli/v2/utils/printer/text"
 )
 
 // ProgOpts is an alias for a slice of tea.ProgramOption, useful for config.

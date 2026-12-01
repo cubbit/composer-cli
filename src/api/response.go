@@ -1330,6 +1330,73 @@ type DomainVerifyResult struct {
 	Reasons  *string `json:"reasons,omitempty" yaml:"reasons"`
 }
 
+// DomainConnectionUsage mirrors the Composer Hub payload describing a tenant
+// connection that blocks a domain deletion, including the tenant, the domain
+// and the gateways involved.
+type DomainConnectionUsage struct {
+	ConnectionID string                    `json:"connection_id" yaml:"connection_id"`
+	Tenant       DomainConnectionTenant    `json:"tenant" yaml:"tenant"`
+	Domain       DomainConnectionDomain    `json:"domain" yaml:"domain"`
+	Gateways     []DomainConnectionGateway `json:"gateways" yaml:"gateways"`
+	Status       string                    `json:"status" yaml:"status"`
+}
+
+// DomainConnectionTenant identifies the tenant of a connection referencing a domain.
+type DomainConnectionTenant struct {
+	ID   string `json:"id" yaml:"id"`
+	Name string `json:"name" yaml:"name"`
+}
+
+// DomainConnectionDomain identifies the domain referenced by a connection.
+type DomainConnectionDomain struct {
+	ID        string  `json:"id" yaml:"id"`
+	Name      string  `json:"name" yaml:"name"`
+	Subdomain *string `json:"subdomain,omitempty" yaml:"subdomain,omitempty"`
+}
+
+// DomainConnectionGateway identifies a gateway involved in a connection referencing a domain.
+type DomainConnectionGateway struct {
+	ID   string `json:"id" yaml:"id"`
+	Name string `json:"name" yaml:"name"`
+}
+
+// DomainDeletionConflictError is returned by Composer Hub when a domain cannot be deleted
+// and the server reports the conflict reason "domain_in_use" (HTTP 409). Connections may be
+// empty: the guard re-fetches the blocking connections inside the delete and treats that
+// re-fetch as authoritative even when it finds none. It carries the same payload for the
+// real deletion and for the dry-run check.
+type DomainDeletionConflictError struct {
+	// Reason is the machine-readable conflict reason: "domain_in_use".
+	Reason string
+	// Connections lists the tenant connections blocking the deletion.
+	Connections []DomainConnectionUsage
+}
+
+// DomainConflictReasonInUse is the conflict reason returned when a domain cannot be
+// deleted because it is in use; the blocking connections may be empty when the guard
+// re-fetch finds none.
+const DomainConflictReasonInUse = "domain_in_use"
+
+func (e *DomainDeletionConflictError) Error() string {
+	return fmt.Sprintf("domain cannot be deleted: %s (%d blocking connection(s))", e.Reason, len(e.Connections))
+}
+
+// DomainDeletionCheck is the CLI-side result of a domain deletion dry run. The wire protocol
+// has no can_delete payload: a 204 means the domain can be deleted, while a 409 carries the
+// blocking connections in a *DomainDeletionConflictError.
+type DomainDeletionCheck struct {
+	CanDelete bool `json:"can_delete" yaml:"can_delete"`
+}
+
+// DomainNotFoundError is returned when the requested domain does not exist (HTTP 404).
+type DomainNotFoundError struct {
+	DomainID string
+}
+
+func (e *DomainNotFoundError) Error() string {
+	return fmt.Sprintf("domain with ID '%s' not found", e.DomainID)
+}
+
 // #region users v3
 
 type BulkCreateIAMUserResponseItem struct {

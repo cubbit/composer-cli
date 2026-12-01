@@ -3,7 +3,7 @@ package text
 import (
 	"github.com/charmbracelet/lipgloss"
 
-	common "github.com/cubbit/composer-cli/utils/printer/common"
+	common "github.com/cubbit/composer-cli/v2/utils/printer/common"
 )
 
 type TextConfig struct {

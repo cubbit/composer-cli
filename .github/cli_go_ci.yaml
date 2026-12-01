@@ -2,10 +2,13 @@ name: Go build
 on:
   pull_request:
     paths:
-      - "main.go"
+      - "cmd/**"
       - "src/**"
       - "constants/**"
       - "utils/**"
+      - "go.mod"
+      - "go.sum"
+      - ".goreleaser.yml"
 
 jobs:
   build:
@@ -21,4 +24,4 @@ jobs:
 
       - name: Build
         run: |
-          go build -o ds3-composer main.go
+          go build -o ds3-composer ./cmd/ds3-composer

@@ -12,13 +12,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cubbit/composer-cli/constants"
-	"github.com/cubbit/composer-cli/src/api"
-	"github.com/cubbit/composer-cli/src/configuration/configuration_handler"
-	"github.com/cubbit/composer-cli/src/configuration/configuration_models"
-	"github.com/cubbit/composer-cli/src/tui"
-	"github.com/cubbit/composer-cli/utils"
-	"github.com/cubbit/composer-cli/utils/printer"
+	"github.com/cubbit/composer-cli/v2/constants"
+	"github.com/cubbit/composer-cli/v2/src/api"
+	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_handler"
+	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_models"
+	"github.com/cubbit/composer-cli/v2/src/tui"
+	"github.com/cubbit/composer-cli/v2/utils"
+	"github.com/cubbit/composer-cli/v2/utils/printer"
 	"github.com/spf13/cobra"
 )
 

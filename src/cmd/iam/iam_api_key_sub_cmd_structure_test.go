@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	apikey "github.com/cubbit/composer-cli/src/service/api_key"
-	"github.com/cubbit/composer-cli/src/service/user"
+	apikey "github.com/cubbit/composer-cli/v2/src/service/api_key"
+	"github.com/cubbit/composer-cli/v2/src/service/user"
 	"github.com/spf13/cobra"
 )
 
