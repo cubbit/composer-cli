@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cubbit/composer-cli/src/api"
-	"github.com/cubbit/composer-cli/src/configuration/configuration_models"
-	servicetenant "github.com/cubbit/composer-cli/src/service/tenant"
+	"github.com/cubbit/composer-cli/v2/src/api"
+	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_models"
+	servicetenant "github.com/cubbit/composer-cli/v2/src/service/tenant"
 )
 
 func TestTenantSubCmd_List_Integration_Success(t *testing.T) {

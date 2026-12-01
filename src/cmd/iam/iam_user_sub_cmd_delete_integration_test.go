@@ -3,8 +3,8 @@ package cmd_iam
 import (
 	"testing"
 
-	"github.com/cubbit/composer-cli/src/api"
-	"github.com/cubbit/composer-cli/src/configuration/configuration_models"
+	"github.com/cubbit/composer-cli/v2/src/api"
+	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_models"
 )
 
 func TestIAMUserSubCmd_Delete_Integration_HumanOutput(t *testing.T) {

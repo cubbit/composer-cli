@@ -1,6 +1,6 @@
 package service
 
-import "github.com/cubbit/composer-cli/src/api"
+import "github.com/cubbit/composer-cli/v2/src/api"
 
 // RedundancyClassValidatorMock implements RedundancyClassValidatorInterface for testing.
 type RedundancyClassValidatorMock struct {

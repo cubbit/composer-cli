@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/cubbit/composer-cli/src/api"
-	"github.com/cubbit/composer-cli/src/configuration/configuration_models"
+	"github.com/cubbit/composer-cli/v2/src/api"
+	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_models"
 )
 
 func TestResolveUserIDByID_UsesOrganizationScopedLookup(t *testing.T) {

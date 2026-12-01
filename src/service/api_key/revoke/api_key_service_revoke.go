@@ -3,9 +3,9 @@ package revoke
 import (
 	"fmt"
 
-	"github.com/cubbit/composer-cli/constants"
-	"github.com/cubbit/composer-cli/src/configuration/configuration_models"
-	"github.com/cubbit/composer-cli/src/service/api_key/shared"
+	"github.com/cubbit/composer-cli/v2/constants"
+	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_models"
+	"github.com/cubbit/composer-cli/v2/src/service/api_key/shared"
 	"github.com/spf13/cobra"
 )
 

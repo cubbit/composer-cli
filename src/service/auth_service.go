@@ -11,13 +11,13 @@ import (
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/cubbit/composer-cli/constants"
-	"github.com/cubbit/composer-cli/src/api"
-	"github.com/cubbit/composer-cli/src/configuration/configuration_handler"
-	"github.com/cubbit/composer-cli/src/configuration/configuration_models"
-	"github.com/cubbit/composer-cli/src/tui"
-	"github.com/cubbit/composer-cli/utils"
-	"github.com/cubbit/composer-cli/utils/printer"
+	"github.com/cubbit/composer-cli/v2/constants"
+	"github.com/cubbit/composer-cli/v2/src/api"
+	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_handler"
+	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_models"
+	"github.com/cubbit/composer-cli/v2/src/tui"
+	"github.com/cubbit/composer-cli/v2/utils"
+	"github.com/cubbit/composer-cli/v2/utils/printer"
 	"github.com/google/uuid"
 	"github.com/pkg/browser"
 	"github.com/spf13/cobra"
@@ -169,6 +169,12 @@ func (as *AuthService) Login(cmd *cobra.Command, args []string) error {
 
 	if profile, err = cmd.Flags().GetString("profile"); err != nil {
 		return fmt.Errorf("%s: %w", constants.ErrorRetrievingField, err)
+	}
+
+	if profile == "" {
+		if profile, err = as.configuration.GetSelectedProfileName(); err != nil {
+			return fmt.Errorf("failed to get profile name: %w", err)
+		}
 	}
 
 	if username, err = cmd.Flags().GetString("username"); err != nil {
@@ -502,6 +508,12 @@ func (as *AuthService) Logout(cmd *cobra.Command, args []string) error {
 			return fmt.Errorf("failed to logout from all profiles: %w", err)
 		}
 	} else {
+		if profile == "" {
+			if profile, err = as.configuration.GetActiveProfileName(); err != nil {
+				return fmt.Errorf("%s: %w", constants.ErrorLoadingConfig, err)
+			}
+		}
+
 		if err = as.configuration.DeleteProfile(profile); err != nil {
 			return fmt.Errorf("failed to logout from profile '%s': %w", profile, err)
 		}

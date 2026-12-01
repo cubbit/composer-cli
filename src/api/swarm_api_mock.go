@@ -1,6 +1,6 @@
 package api
 
-import "github.com/cubbit/composer-cli/src/configuration/configuration_models"
+import "github.com/cubbit/composer-cli/v2/src/configuration/configuration_models"
 
 type MockSwarmAPI struct {
 	CreateSwarmV5Func func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, request *CreateSwarmV5Request) (*CreateSwarmV5Response, error)

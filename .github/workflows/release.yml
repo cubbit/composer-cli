@@ -44,7 +44,7 @@ jobs:
       - name: Calculate Tag Name
         id: calculate-version
         run: |
-          BASE_VERSION=$(jq -r '.version' package.json)
+          BASE_VERSION=$(jq -r '.version' cmd/ds3-composer/package.json)
           echo "Base version from package.json: $BASE_VERSION"
 
           if [[ "${{ inputs.release_type }}" == "alpha" ]]; then

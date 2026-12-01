@@ -1,7 +1,7 @@
 package cmd_iam
 
 import (
-	"github.com/cubbit/composer-cli/utils"
+	"github.com/cubbit/composer-cli/v2/utils"
 	"github.com/spf13/cobra"
 )
 

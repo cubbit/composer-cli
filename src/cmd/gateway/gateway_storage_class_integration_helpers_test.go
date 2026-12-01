@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"strings"
 
-	"github.com/cubbit/composer-cli/src/api"
-	servicegateway "github.com/cubbit/composer-cli/src/service/gateway"
+	"github.com/cubbit/composer-cli/v2/src/api"
+	servicegateway "github.com/cubbit/composer-cli/v2/src/service/gateway"
 )
 
 // containsAll reports whether s contains every expected substring.

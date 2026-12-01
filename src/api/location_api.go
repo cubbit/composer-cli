@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/cubbit/composer-cli/src/configuration/configuration_models"
-	"github.com/cubbit/composer-cli/src/request_utils"
+	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_models"
+	"github.com/cubbit/composer-cli/v2/src/request_utils"
 )
 
 type LocationProfileType string
@@ -24,14 +24,22 @@ type LocationListOptions struct {
 	ProfileType *LocationProfileFilter
 }
 
+// LocationProfileFilterOp is the CubQL operator of a profile-type filter.
+type LocationProfileFilterOp string
+
+const (
+	LocationProfileFilterOpIn    LocationProfileFilterOp = "in"
+	LocationProfileFilterOpNotIn LocationProfileFilterOp = "notin"
+)
+
 type LocationProfileFilter struct {
-	Op     string // "in" or "notin"
+	Op     LocationProfileFilterOp
 	Values []LocationProfileType
 }
 
 type LocationListOption func(*LocationListOptions)
 
-func WithProfileType(op string, types ...LocationProfileType) LocationListOption {
+func WithProfileType(op LocationProfileFilterOp, types ...LocationProfileType) LocationListOption {
 	return func(opts *LocationListOptions) {
 		opts.ProfileType = &LocationProfileFilter{Op: op, Values: types}
 	}

@@ -8,7 +8,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	lipgloss_table "github.com/charmbracelet/lipgloss/table"
 
-	common "github.com/cubbit/composer-cli/utils/printer/common"
+	common "github.com/cubbit/composer-cli/v2/utils/printer/common"
 )
 
 type Column[T any] struct {

@@ -1,15 +1,16 @@
 package api
 
 import (
-	"github.com/cubbit/composer-cli/src/configuration/configuration_models"
+	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_models"
 )
 
 type MockDomainAPI struct {
-	CreateFunc func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, request *CreateDomainRequestBody) (*DomainDTO, error)
-	GetFunc    func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, domainID string) (*DomainDTO, error)
-	ListFunc   func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, page int, itemsPerPage int) (*GenericPaginatedResponse[DomainDTO], error)
-	DeleteFunc func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, domainID string) error
-	VerifyFunc func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, domainID string) (*DomainVerifyResult, error)
+	CreateFunc       func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, request *CreateDomainRequestBody) (*DomainDTO, error)
+	GetFunc          func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, domainID string) (*DomainDTO, error)
+	ListFunc         func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, page int, itemsPerPage int) (*GenericPaginatedResponse[DomainDTO], error)
+	DeleteFunc       func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, domainID string) error
+	DeleteDryRunFunc func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, domainID string) (*DomainDeletionCheck, error)
+	VerifyFunc       func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, domainID string) (*DomainVerifyResult, error)
 }
 
 func (m *MockDomainAPI) Create(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, request *CreateDomainRequestBody) (*DomainDTO, error) {
@@ -42,6 +43,14 @@ func (m *MockDomainAPI) Delete(endpoints configuration_models.EndpointsV2, apiKe
 	}
 
 	return nil
+}
+
+func (m *MockDomainAPI) DeleteDryRun(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, domainID string) (*DomainDeletionCheck, error) {
+	if m.DeleteDryRunFunc != nil {
+		return m.DeleteDryRunFunc(endpoints, apiKey, organizationID, domainID)
+	}
+
+	return &DomainDeletionCheck{CanDelete: true}, nil
 }
 
 func (m *MockDomainAPI) Verify(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, domainID string) (*DomainVerifyResult, error) {

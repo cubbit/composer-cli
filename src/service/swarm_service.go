@@ -6,13 +6,13 @@ import (
 	"os"
 	"strings"
 
-	"github.com/cubbit/composer-cli/constants"
-	api "github.com/cubbit/composer-cli/src/api"
-	"github.com/cubbit/composer-cli/src/configuration/configuration_handler"
-	"github.com/cubbit/composer-cli/src/configuration/configuration_models"
-	"github.com/cubbit/composer-cli/src/tui"
-	"github.com/cubbit/composer-cli/utils"
-	"github.com/cubbit/composer-cli/utils/printer"
+	"github.com/cubbit/composer-cli/v2/constants"
+	api "github.com/cubbit/composer-cli/v2/src/api"
+	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_handler"
+	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_models"
+	"github.com/cubbit/composer-cli/v2/src/tui"
+	"github.com/cubbit/composer-cli/v2/utils"
+	"github.com/cubbit/composer-cli/v2/utils/printer"
 	"github.com/spf13/cobra"
 )
 
@@ -48,7 +48,7 @@ func NewSwarmService(
 }
 
 func (s SwarmService) CreateInteractive(cmd *cobra.Command, args []string) error {
-	profile, err := s.configuration.GetActiveProfile()
+	profile, err := s.configuration.GetSelectedProfile()
 	if err != nil {
 		return fmt.Errorf("%s: %w", constants.ErrorLoadingConfig, err)
 	}
@@ -369,6 +369,115 @@ func minIntSlice(vals []int) int {
 	return m
 }
 
+// nodesNeededForDisks returns how many nodes are needed to place disks when a
+// single node can host at most disksPerNode of them.
+func nodesNeededForDisks(disks, disksPerNode int) int {
+	if disks <= 0 || disksPerNode <= 0 {
+		return 0
+	}
+	return (disks + disksPerNode - 1) / disksPerNode
+}
+
+// redundancyOverhead is the storage amplification of a redundancy class:
+// (N+K)/N at the geographical level times (N+K)/N at the local level.
+func redundancyOverhead(outerN, outerK, innerN, innerK int) float64 {
+	if outerN <= 0 || innerN <= 0 {
+		return 0
+	}
+	return float64(outerN+outerK) / float64(outerN) * float64(innerN+innerK) / float64(innerN)
+}
+
+func pluralize(count int, word string) string {
+	if count == 1 {
+		return word
+	}
+	return word + "s"
+}
+
+// Redundancy class wizard copy. Kept in constants so the approved wording is
+// asserted byte-for-byte by tests instead of living inline in the TUI calls.
+const (
+	rcAAGTitle           = "Phase 2 - Redundancy Class Definition\nStep 6.1 of 9: Anti-affinity (AAG): max disks per node"
+	rcAAGQuestionFmt     = "Max disks per node?\n(Min: 1, Max: %d)"
+	rcAAGExplanation     = "A cap, not a target: a node may provide fewer."
+	rcGeoKTitle          = "Phase 2 - Redundancy Class Definition\nStep 6.2 of 9: Geographical K"
+	rcGeoKQuestionFmt    = "Locations you can afford to lose?\n(Min: 0, Max: %d)"
+	rcGeoKExplanation    = "Data survives losing this many locations."
+	rcLocalNKTitle       = "Phase 2 - Redundancy Class Definition\nStep 6.3 of 9: Local N+K (disks per location)"
+	rcLocalNKQuestionFmt = "Disks per location?\n(Min: 1, Max: %d)"
+	rcLocalNKExplanation = "Data + parity disks in each location."
+	rcLocalKTitle        = "Phase 2 - Redundancy Class Definition\nStep 6.4 of 9: Local K"
+	rcLocalKQuestionFmt  = "Disks you can lose in a location?\n(Min: 0, Max: %d)"
+	rcLocalKExplanation  = "Safe only if they sit on different nodes."
+)
+
+func geoLocationsHint(outerN int) string {
+	return fmt.Sprintf("Geographical N: %d %s must stay online.", outerN, pluralize(outerN, "location"))
+}
+
+func localNKHint(disks, disksPerNode int) string {
+	nodes := nodesNeededForDisks(disks, disksPerNode)
+	return fmt.Sprintf("%d %s needed: %d %s / max %d per node",
+		nodes, pluralize(nodes, "node"),
+		disks, pluralize(disks, "disk"),
+		disksPerNode)
+}
+
+func localNHint(localN, localK int) string {
+	return fmt.Sprintf("Local N: %d data %s + %d parity.", localN, pluralize(localN, "disk"), localK)
+}
+
+// nodeFailureWarning flags a redundancy class whose anti-affinity cap is larger
+// than the local tolerance: a single node failure can then erase more shards
+// than K, so the configuration is allowed but not node-failure safe.
+func nodeFailureWarning(aag, localK int) string {
+	if aag <= localK {
+		return ""
+	}
+
+	return fmt.Sprintf("⚠ AAG %d > K %d: a node loss may erase more than K disks.", aag, localK)
+}
+
+func localKHint(localN, localK, aag int) string {
+	hint := localNHint(localN, localK)
+	if warning := nodeFailureWarning(aag, localK); warning != "" {
+		hint += "\n" + warning
+	}
+
+	return hint
+}
+
+// rcPreviewNameLimit keeps "Name: <name>" inside the preview width budget.
+const rcPreviewNameLimit = 40
+
+func truncateRunes(value string, limit int) string {
+	if limit <= 0 {
+		return ""
+	}
+
+	runes := []rune(value)
+	if len(runes) <= limit {
+		return value
+	}
+
+	return string(runes[:limit-1]) + "…"
+}
+
+// formatRCPreview renders the redundancy class recap shown before submission.
+func formatRCPreview(rc api.RedundancyClassRequest, locations int) string {
+	return fmt.Sprintf(
+		"Name: %s\nGeo N+K: %d+%d   Local N+K: %d+%d   AAG: %d\nOverhead: %.2fx\nTolerates: %d %s, %d %s per location\nLocations: %d",
+		truncateRunes(rc.Name, rcPreviewNameLimit),
+		rc.OuterN, rc.OuterK,
+		rc.InnerN, rc.InnerK,
+		rc.AntiAffinityGroup,
+		redundancyOverhead(rc.OuterN, rc.OuterK, rc.InnerN, rc.InnerK),
+		rc.OuterK, pluralize(rc.OuterK, "location"),
+		rc.InnerK, pluralize(rc.InnerK, "disk"),
+		locations,
+	)
+}
+
 func collectRedundancyClasses(
 	clusters []api.InfraAggregateCluster,
 	nodeIDsByCluster map[string][]string,
@@ -390,32 +499,22 @@ func collectRedundancyClasses(
 		}
 
 		aagValue := tui.CollectIntParameter(
-			"Phase 2 - Redundancy Class Definition\nStep 6.1 of 9: Anti-Affinity Group (max disks used per node)",
-			fmt.Sprintf("How many disks per node would you like to use?\n(Min: 1, Max: %d)", limits.minDisksPerNode),
-			"AAG defines the max disks we can use per node to satisfy Local N+K",
+			rcAAGTitle,
+			fmt.Sprintf(rcAAGQuestionFmt, limits.minDisksPerNode),
+			rcAAGExplanation,
 			func(v string) string {
 				return ValidateAAG(parseInt(v), limits.minDisksPerNode)
 			},
-			func(v string) (string, string) {
-				val := parseInt(v)
-				if val <= 0 || val > limits.minDisksPerNode {
-					return "", ValidateAAG(val, limits.minDisksPerNode)
-				}
-				nodesRequired := (val + limits.minNodesPerLocation - 1) / limits.minNodesPerLocation
-				if limits.minLocationDisks > 0 {
-					nodesRequired = (limits.minLocationDisks + val - 1) / val
-				}
-				return fmt.Sprintf("This will require ~%d nodes per location", nodesRequired), ""
-			},
+			nil,
 		)
 		if aagValue < 0 {
 			return nil, false, nil
 		}
 
 		outerKValue := tui.CollectIntParameter(
-			"Phase 2 - Redundancy Class Definition\nStep 6.2 of 9: Geographical K",
-			fmt.Sprintf("How many locations can you afford to lose?\n(Min: 0, Max: %d)", len(allClusterIDs)-1),
-			"Data will survive loss of K locations",
+			rcGeoKTitle,
+			fmt.Sprintf(rcGeoKQuestionFmt, len(allClusterIDs)-1),
+			rcGeoKExplanation,
 			func(v string) string {
 				return ValidateOuterK(parseInt(v), len(allClusterIDs))
 			},
@@ -424,8 +523,7 @@ func collectRedundancyClasses(
 				if err := ValidateOuterK(val, len(allClusterIDs)); err != "" {
 					return "", err
 				}
-				outerN := len(allClusterIDs) - val
-				return fmt.Sprintf("Geographical N (locations needed): %d", outerN), ""
+				return geoLocationsHint(len(allClusterIDs) - val), ""
 			},
 		)
 		if outerKValue < 0 {
@@ -433,9 +531,9 @@ func collectRedundancyClasses(
 		}
 
 		localNKValue := tui.CollectIntParameter(
-			"Phase 2 - Redundancy Class Definition\nStep 6.3 of 9: Local N+K (total disks per location)",
-			fmt.Sprintf("How many disks to use on each location?\n(Min: 1, Max: %d)", limits.minLocationDisks),
-			"Total number of disks used per location across all nodes",
+			rcLocalNKTitle,
+			fmt.Sprintf(rcLocalNKQuestionFmt, limits.minLocationDisks),
+			rcLocalNKExplanation,
 			func(v string) string {
 				return ValidateLocalNK(parseInt(v), aagValue, limits.minNodesPerLocation, limits.minLocationDisks)
 			},
@@ -444,8 +542,7 @@ func collectRedundancyClasses(
 				if err := ValidateLocalNK(val, aagValue, limits.minNodesPerLocation, limits.minLocationDisks); err != "" {
 					return "", err
 				}
-				nodesRequired := val / aagValue
-				return fmt.Sprintf("Nodes required per location: %d / %d = %d", val, aagValue, nodesRequired), ""
+				return localNKHint(val, aagValue), ""
 			},
 		)
 		if localNKValue < 0 {
@@ -453,9 +550,9 @@ func collectRedundancyClasses(
 		}
 
 		localKValue := tui.CollectIntParameter(
-			"Phase 2 - Redundancy Class Definition\nStep 6.4 of 9: Local K",
-			fmt.Sprintf("How many disks can you afford to lose per location?\n(Min: 0, Max: %d)", localNKValue-1),
-			"Data will survive loss of K disks per location",
+			rcLocalKTitle,
+			fmt.Sprintf(rcLocalKQuestionFmt, localNKValue-1),
+			rcLocalKExplanation,
 			func(v string) string {
 				return ValidateLocalK(parseInt(v), localNKValue)
 			},
@@ -464,8 +561,7 @@ func collectRedundancyClasses(
 				if err := ValidateLocalK(val, localNKValue); err != "" {
 					return "", err
 				}
-				localN := localNKValue - val
-				return fmt.Sprintf("Local N (data disks): %d", localN), ""
+				return localKHint(localNKValue-val, val, aagValue), ""
 			},
 		)
 		if localKValue < 0 {
@@ -493,10 +589,7 @@ func collectRedundancyClasses(
 
 		redundancyClasses = append(redundancyClasses, rc)
 
-		rcPreview := fmt.Sprintf(
-			"Name: %s\nGeographical N: %d\nGeographical K: %d\nLocal N: %d\nLocal K: %d\nAAG: %d\nLocations: %d",
-			rcName, outerN, outerKValue, localN, localKValue, aagValue, len(allClusterIDs),
-		)
+		rcPreview := formatRCPreview(rc, len(allClusterIDs))
 
 		rcChoice, err := tui.ConfirmDialog(
 			"Phase 2 - RC Preview\nStep 7 of 9: Redundancy class created",
@@ -728,7 +821,7 @@ func monitorSwarmCreation(
 }
 
 func (s SwarmService) Create(cmd *cobra.Command, args []string) error {
-	profile, err := s.configuration.GetActiveProfile()
+	profile, err := s.configuration.GetSelectedProfile()
 	if err != nil {
 		return fmt.Errorf("%s: %w", constants.ErrorLoadingConfig, err)
 	}
@@ -804,7 +897,7 @@ func (s SwarmService) Create(cmd *cobra.Command, args []string) error {
 }
 
 func (s SwarmService) Describe(cmd *cobra.Command, args []string) error {
-	profile, err := s.configuration.GetActiveProfile()
+	profile, err := s.configuration.GetSelectedProfile()
 	if err != nil {
 		return fmt.Errorf("%s: %w", constants.ErrorLoadingConfig, err)
 	}
@@ -823,7 +916,7 @@ func (s SwarmService) Describe(cmd *cobra.Command, args []string) error {
 }
 
 func (s SwarmService) List(cmd *cobra.Command, args []string) error {
-	profile, err := s.configuration.GetActiveProfile()
+	profile, err := s.configuration.GetSelectedProfile()
 	if err != nil {
 		return fmt.Errorf("%s: %w", constants.ErrorLoadingConfig, err)
 	}

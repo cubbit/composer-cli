@@ -1,6 +1,6 @@
 package configuration_handler
 
-import "github.com/cubbit/composer-cli/src/configuration/configuration_models"
+import "github.com/cubbit/composer-cli/v2/src/configuration/configuration_models"
 
 func (h *ConfigurationHandler) DeleteProfile(profileName string) error {
 	if h.loadType != LoadTypeStandard {

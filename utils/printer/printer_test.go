@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cubbit/composer-cli/utils/printer/table"
-	"github.com/cubbit/composer-cli/utils/printer/tree"
+	"github.com/cubbit/composer-cli/v2/utils/printer/table"
+	"github.com/cubbit/composer-cli/v2/utils/printer/tree"
 	"github.com/spf13/cobra"
 )
 

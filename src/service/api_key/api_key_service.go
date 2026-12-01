@@ -3,15 +3,15 @@ package apikey
 import (
 	"fmt"
 
-	"github.com/cubbit/composer-cli/constants"
-	"github.com/cubbit/composer-cli/src/api"
-	"github.com/cubbit/composer-cli/src/configuration/configuration_handler"
-	apikeycreate "github.com/cubbit/composer-cli/src/service/api_key/create"
-	apikeydescribe "github.com/cubbit/composer-cli/src/service/api_key/describe"
-	apikeyedit "github.com/cubbit/composer-cli/src/service/api_key/edit"
-	apikeylist "github.com/cubbit/composer-cli/src/service/api_key/list"
-	apikeyrevoke "github.com/cubbit/composer-cli/src/service/api_key/revoke"
-	"github.com/cubbit/composer-cli/src/service/api_key/shared"
+	"github.com/cubbit/composer-cli/v2/constants"
+	"github.com/cubbit/composer-cli/v2/src/api"
+	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_handler"
+	apikeycreate "github.com/cubbit/composer-cli/v2/src/service/api_key/create"
+	apikeydescribe "github.com/cubbit/composer-cli/v2/src/service/api_key/describe"
+	apikeyedit "github.com/cubbit/composer-cli/v2/src/service/api_key/edit"
+	apikeylist "github.com/cubbit/composer-cli/v2/src/service/api_key/list"
+	apikeyrevoke "github.com/cubbit/composer-cli/v2/src/service/api_key/revoke"
+	"github.com/cubbit/composer-cli/v2/src/service/api_key/shared"
 	"github.com/spf13/cobra"
 )
 
@@ -39,7 +39,7 @@ func NewAPIKeyService(
 }
 
 func (s *APIKeyService) CreateAPIKey(cmd *cobra.Command, args []string) error {
-	profile, err := s.configuration.GetActiveProfile()
+	profile, err := s.configuration.GetSelectedProfile()
 	if err != nil {
 		return fmt.Errorf("%s: %w", constants.ErrorLoadingConfig, err)
 	}
@@ -48,7 +48,7 @@ func (s *APIKeyService) CreateAPIKey(cmd *cobra.Command, args []string) error {
 }
 
 func (s *APIKeyService) ListAPIKeys(cmd *cobra.Command, args []string) error {
-	profile, err := s.configuration.GetActiveProfile()
+	profile, err := s.configuration.GetSelectedProfile()
 	if err != nil {
 		return fmt.Errorf("%s: %w", constants.ErrorLoadingConfig, err)
 	}
@@ -57,7 +57,7 @@ func (s *APIKeyService) ListAPIKeys(cmd *cobra.Command, args []string) error {
 }
 
 func (s *APIKeyService) DescribeAPIKey(cmd *cobra.Command, args []string) error {
-	profile, err := s.configuration.GetActiveProfile()
+	profile, err := s.configuration.GetSelectedProfile()
 	if err != nil {
 		return fmt.Errorf("%s: %w", constants.ErrorLoadingConfig, err)
 	}
@@ -66,7 +66,7 @@ func (s *APIKeyService) DescribeAPIKey(cmd *cobra.Command, args []string) error 
 }
 
 func (s *APIKeyService) EditAPIKey(cmd *cobra.Command, args []string) error {
-	profile, err := s.configuration.GetActiveProfile()
+	profile, err := s.configuration.GetSelectedProfile()
 	if err != nil {
 		return fmt.Errorf("%s: %w", constants.ErrorLoadingConfig, err)
 	}
@@ -75,7 +75,7 @@ func (s *APIKeyService) EditAPIKey(cmd *cobra.Command, args []string) error {
 }
 
 func (s *APIKeyService) RevokeAPIKey(cmd *cobra.Command, args []string) error {
-	profile, err := s.configuration.GetActiveProfile()
+	profile, err := s.configuration.GetSelectedProfile()
 	if err != nil {
 		return fmt.Errorf("%s: %w", constants.ErrorLoadingConfig, err)
 	}

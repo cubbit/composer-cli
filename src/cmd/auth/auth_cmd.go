@@ -1,7 +1,7 @@
 package cmd_auth
 
 import (
-	"github.com/cubbit/composer-cli/src/service"
+	"github.com/cubbit/composer-cli/v2/src/service"
 	"github.com/spf13/cobra"
 )
 

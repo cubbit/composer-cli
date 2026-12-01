@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	servicetenant "github.com/cubbit/composer-cli/src/service/tenant"
+	servicetenant "github.com/cubbit/composer-cli/v2/src/service/tenant"
 	"github.com/spf13/cobra"
 )
 

@@ -1,7 +1,7 @@
 package cmd_gateway
 
 import (
-	servicegateway "github.com/cubbit/composer-cli/src/service/gateway"
+	servicegateway "github.com/cubbit/composer-cli/v2/src/service/gateway"
 	"github.com/spf13/cobra"
 )
 

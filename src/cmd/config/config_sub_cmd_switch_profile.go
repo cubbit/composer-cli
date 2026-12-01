@@ -1,8 +1,8 @@
 package cmd_config
 
 import (
-	"github.com/cubbit/composer-cli/src/service"
-	"github.com/cubbit/composer-cli/utils"
+	"github.com/cubbit/composer-cli/v2/src/service"
+	"github.com/cubbit/composer-cli/v2/utils"
 	"github.com/spf13/cobra"
 )
 

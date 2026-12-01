@@ -7,7 +7,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	tree "github.com/charmbracelet/lipgloss/tree"
 
-	common "github.com/cubbit/composer-cli/utils/printer/common"
+	common "github.com/cubbit/composer-cli/v2/utils/printer/common"
 )
 
 type TreeNode struct {

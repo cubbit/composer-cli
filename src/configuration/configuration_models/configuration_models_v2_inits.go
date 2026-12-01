@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"github.com/BurntSushi/toml"
-	"github.com/cubbit/composer-cli/constants"
+	"github.com/cubbit/composer-cli/v2/constants"
 )
 
 type EndpointsV2Inits struct {

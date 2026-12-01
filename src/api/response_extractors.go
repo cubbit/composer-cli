@@ -7,9 +7,9 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/cubbit/composer-cli/constants"
-	"github.com/cubbit/composer-cli/src/request_utils"
-	"github.com/cubbit/composer-cli/utils"
+	"github.com/cubbit/composer-cli/v2/constants"
+	"github.com/cubbit/composer-cli/v2/src/request_utils"
+	"github.com/cubbit/composer-cli/v2/utils"
 )
 
 func ExtractGenericModel(response any) request_utils.RequestModifier {

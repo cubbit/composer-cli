@@ -3,10 +3,10 @@ package service
 import (
 	"fmt"
 
-	"github.com/cubbit/composer-cli/constants"
-	"github.com/cubbit/composer-cli/src/api"
-	"github.com/cubbit/composer-cli/src/configuration/configuration_handler"
-	utils "github.com/cubbit/composer-cli/utils"
+	"github.com/cubbit/composer-cli/v2/constants"
+	"github.com/cubbit/composer-cli/v2/src/api"
+	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_handler"
+	utils "github.com/cubbit/composer-cli/v2/utils"
 	"github.com/spf13/cobra"
 )
 
@@ -36,7 +36,7 @@ func (s *OperatorService) Connect(cmd *cobra.Command, args []string) error {
 	var err error
 	var command string
 
-	profile, err := s.configuration.GetActiveProfile()
+	profile, err := s.configuration.GetSelectedProfile()
 	if err != nil {
 		return fmt.Errorf("%s: %w", constants.ErrorLoadingConfig, err)
 	}

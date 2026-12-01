@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/cubbit/composer-cli/constants"
+	"github.com/cubbit/composer-cli/v2/constants"
 )
 
 type RequestBody = map[string]interface{}
@@ -41,6 +41,57 @@ type Error struct {
 	Data            Data     `json:"data"`
 	Params          []string `json:"params"`
 	Param           string   `json:"param"`
+}
+
+// FormatErrorDetails renders the non-empty fields of a Composer Hub error payload as one
+// line per field: message, actions_required (top-level and nested in data), reason, param,
+// params and issue_found. It is shared by DoRequest and by the API layers that inspect the
+// raw status and body themselves, so every path reports the same details.
+func FormatErrorDetails(apiErr Error) []string {
+	var lines []string
+
+	if apiErr.Message != "" {
+		lines = append(lines, apiErr.Message)
+	}
+
+	if len(apiErr.ActionsRequired) > 0 {
+		lines = append(lines, fmt.Sprintf("actions required [%s]", strings.Join(apiErr.ActionsRequired, ", ")))
+	}
+
+	if len(apiErr.Data.ActionsRequired) > 0 {
+		lines = append(lines, fmt.Sprintf("actions required [%s]", strings.Join(apiErr.Data.ActionsRequired, ", ")))
+	}
+
+	if apiErr.Reason != "" {
+		lines = append(lines, fmt.Sprintf("reason %s", apiErr.Reason))
+	}
+
+	if apiErr.Data.Param != "" {
+		lines = append(lines, fmt.Sprintf("param %s", apiErr.Data.Param))
+	}
+
+	if len(apiErr.Params) > 0 {
+		lines = append(lines, fmt.Sprintf("params [%s]", strings.Join(apiErr.Params, ", ")))
+	}
+
+	if len(apiErr.Data.IssueFound) > 0 {
+		var issues []string
+		for _, issue := range apiErr.Data.IssueFound {
+			switch v := issue.(type) {
+			case map[string]interface{}:
+				var parts []string
+				for k, val := range v {
+					parts = append(parts, fmt.Sprintf("%s: %v", k, val))
+				}
+				issues = append(issues, strings.Join(parts, ", "))
+			default:
+				issues = append(issues, fmt.Sprintf("%v", v))
+			}
+		}
+		lines = append(lines, fmt.Sprintf("issue found [%s]", strings.Join(issues, ", ")))
+	}
+
+	return lines
 }
 
 func DoRequest(url string, opts ...RequestModifier) error {
@@ -92,53 +143,14 @@ func DoRequest(url string, opts ...RequestModifier) error {
 			return fmt.Errorf("error while unmarshaling '%s' the request response: %w", string(body), err)
 		}
 
-		var errorLines []string
-		errorLines = append(errorLines, fmt.Sprintf("code status expected %d, but received %d instead", opt.status, res.StatusCode))
-
-		if apiErr.Message != "" {
-			errorLines = append(errorLines, apiErr.Message)
+		errorLines := []string{
+			fmt.Sprintf("code status expected %d, but received %d instead", opt.status, res.StatusCode),
 		}
+		errorLines = append(errorLines, FormatErrorDetails(apiErr)...)
 
-		if len(apiErr.ActionsRequired) > 0 {
-			errorLines = append(errorLines, fmt.Sprintf("actions required [%s]", strings.Join(apiErr.ActionsRequired, ", ")))
-		}
+		errorOutput := strings.Join(errorLines, "\n")
 
-		if len(apiErr.Data.ActionsRequired) > 0 {
-			errorLines = append(errorLines, fmt.Sprintf("actions required [%s]", strings.Join(apiErr.Data.ActionsRequired, ", ")))
-		}
-
-		if apiErr.Reason != "" {
-			errorLines = append(errorLines, fmt.Sprintf("reason %s", apiErr.Reason))
-		}
-
-		if apiErr.Data.Param != "" {
-			errorLines = append(errorLines, fmt.Sprintf("param %s", apiErr.Data.Param))
-		}
-
-		if len(apiErr.Params) > 0 {
-			errorLines = append(errorLines, fmt.Sprintf("params [%s]", strings.Join(apiErr.Params, ", ")))
-		}
-
-		if len(apiErr.Data.IssueFound) > 0 {
-			var issues []string
-			for _, issue := range apiErr.Data.IssueFound {
-				switch v := issue.(type) {
-				case map[string]interface{}:
-					var parts []string
-					for k, val := range v {
-						parts = append(parts, fmt.Sprintf("%s: %v", k, val))
-					}
-					issues = append(issues, strings.Join(parts, ", "))
-				default:
-					issues = append(issues, fmt.Sprintf("%v", v))
-				}
-			}
-			errorLines = append(errorLines, fmt.Sprintf("issue found [%s]", strings.Join(issues, ", ")))
-		}
-
-		errrorOutput := strings.Join(errorLines, "\n")
-
-		return fmt.Errorf("%s", errrorOutput)
+		return fmt.Errorf("%s", errorOutput)
 	}
 	for _, modifier := range opts {
 		if err = modifier(nil, res); err != nil {

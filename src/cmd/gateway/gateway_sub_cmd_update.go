@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"unicode/utf8"
 
-	servicegateway "github.com/cubbit/composer-cli/src/service/gateway"
-	"github.com/cubbit/composer-cli/utils"
+	servicegateway "github.com/cubbit/composer-cli/v2/src/service/gateway"
+	"github.com/cubbit/composer-cli/v2/utils"
 	"github.com/spf13/cobra"
 )
 

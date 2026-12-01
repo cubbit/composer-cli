@@ -3,7 +3,7 @@ package utils
 import (
 	"fmt"
 
-	"github.com/cubbit/composer-cli/constants"
+	"github.com/cubbit/composer-cli/v2/constants"
 	"github.com/spf13/cobra"
 )
 

@@ -1,4 +1,4 @@
-module github.com/cubbit/composer-cli
+module github.com/cubbit/composer-cli/v2
 
 go 1.24.1
 

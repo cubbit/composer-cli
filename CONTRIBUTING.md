@@ -54,7 +54,7 @@ This document outlines the contribution guidelines for the Cubbit CLI project. B
 
 ```bash
 # Build locally
-go build -o build/ds3-composer .
+go build -o build/ds3-composer ./cmd/ds3-composer
 
 # Verify installation
 ./build/ds3-composer version

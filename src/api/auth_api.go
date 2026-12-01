@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/cubbit/composer-cli/src/configuration/configuration_models"
-	"github.com/cubbit/composer-cli/src/request_utils"
-	"github.com/cubbit/composer-cli/utils"
+	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_models"
+	"github.com/cubbit/composer-cli/v2/src/request_utils"
+	"github.com/cubbit/composer-cli/v2/utils"
 )
 
 type AuthAPIInterface interface {

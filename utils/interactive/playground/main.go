@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/cubbit/composer-cli/utils/interactive"
-	"github.com/cubbit/composer-cli/utils/interactive/tui/input"
+	"github.com/cubbit/composer-cli/v2/utils/interactive"
+	"github.com/cubbit/composer-cli/v2/utils/interactive/tui/input"
 )
 
 func main() {
