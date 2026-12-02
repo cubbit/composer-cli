@@ -22,6 +22,7 @@ type MockConfigurationHandler struct {
 	GetSelectedProfileNameFunc func() (string, error)
 	GetEndpointsFunc           func() (configuration_models.EndpointsV2, error)
 	GetAPIKeyFunc              func() (string, error)
+	GetOrganizationIDFunc      func() (string, error)
 }
 
 func NewMockConfigurationHandler() *MockConfigurationHandler {
@@ -63,6 +64,9 @@ func NewMockConfigurationHandler() *MockConfigurationHandler {
 			return configuration_models.EndpointsV2{}, nil
 		},
 		GetAPIKeyFunc: func() (string, error) {
+			return "", nil
+		},
+		GetOrganizationIDFunc: func() (string, error) {
 			return "", nil
 		},
 	}
@@ -184,6 +188,13 @@ func (m *MockConfigurationHandler) GetEndpoints() (configuration_models.Endpoint
 func (m *MockConfigurationHandler) GetAPIKey() (string, error) {
 	if m.GetAPIKeyFunc != nil {
 		return m.GetAPIKeyFunc()
+	}
+	return "", nil
+}
+
+func (m *MockConfigurationHandler) GetOrganizationID() (string, error) {
+	if m.GetOrganizationIDFunc != nil {
+		return m.GetOrganizationIDFunc()
 	}
 	return "", nil
 }

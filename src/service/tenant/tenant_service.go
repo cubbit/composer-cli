@@ -6,6 +6,7 @@ import (
 	"github.com/cubbit/composer-cli/v2/constants"
 	api "github.com/cubbit/composer-cli/v2/src/api"
 	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_handler"
+	authsources "github.com/cubbit/composer-cli/v2/src/service/tenant/auth_sources"
 	"github.com/cubbit/composer-cli/v2/src/service/tenant/create"
 	"github.com/cubbit/composer-cli/v2/src/service/tenant/describe"
 	"github.com/cubbit/composer-cli/v2/src/service/tenant/list"
@@ -20,6 +21,7 @@ type TenantServiceInterface interface {
 	Describe(cmd *cobra.Command, args []string) error
 	ListConnections(cmd *cobra.Command, args []string) error
 	VerifyConnection(cmd *cobra.Command, args []string) error
+	AuthSources(cmd *cobra.Command, args []string) error
 }
 
 type TenantService struct {
@@ -124,4 +126,25 @@ func (s TenantService) VerifyConnection(cmd *cobra.Command, args []string) error
 	return verifyconnection.VerifyConnection(deps, cmd, s.configuration, profile, args)
 }
 
+func (s TenantService) AuthSources(cmd *cobra.Command, args []string) error {
+	endpoints, err := s.configuration.GetEndpoints()
+	if err != nil {
+		return fmt.Errorf("%s: %w", constants.ErrorLoadingConfig, err)
+	}
 
+	apiKey, err := s.configuration.GetAPIKey()
+	if err != nil {
+		return fmt.Errorf("%s: %w", constants.ErrorLoadingConfig, err)
+	}
+
+	organizationID, err := s.configuration.GetOrganizationID()
+	if err != nil {
+		return fmt.Errorf("%s: %w", constants.ErrorLoadingOrganizationID, err)
+	}
+
+	deps := authsources.Dependencies{
+		TenantAPI: s.tenantAPI,
+	}
+
+	return authsources.AuthSourcesFor(deps, cmd, s.configuration, endpoints, apiKey, organizationID, args)
+}

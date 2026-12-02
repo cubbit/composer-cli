@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.0
+
+### Minor Changes
+
+- 2a5d977: Operators can manage tenant projects from the CLI through a new project command family: create a project for a tenant, list the users of a project, and invite a user to a project, choosing the invited user's role and the method they will use to sign in. The invite command can also choose whether the invited user must accept an invitation email before activation, or is provisioned as an active project user immediately.
+
 ## 2.0.1
 
 ### Patch Changes

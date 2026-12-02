@@ -194,6 +194,7 @@ type TenantSettingsAccount struct {
 	EnabledAuthProviders       *[]AccountAuthProvider      `json:"enabled_auth_providers" yaml:"enabled_auth_providers"`
 	EnabledAuthProvidersConfig *EnabledAuthProvidersConfig `json:"enabled_auth_providers_config" yaml:"enabled_auth_providers_config"`
 	OAuthProviders             *[]OAuthProvider            `json:"oauth_providers" yaml:"oauth_providers"`
+	SamlProviders              *[]SamlProvider             `json:"saml_providers" yaml:"saml_providers"`
 }
 
 type OAuthProvider struct {
@@ -202,6 +203,14 @@ type OAuthProvider struct {
 	ClientSecret string `json:"client_secret" yaml:"client_secret"`
 	IssuerURL    string `json:"issuer_url" yaml:"issuer_url"`
 	RedirectURL  string `json:"redirect_url" yaml:"redirect_url"`
+}
+
+type SamlProvider struct {
+	Name             string            `json:"name" yaml:"name"`
+	EntityID         string            `json:"entity_id" yaml:"entity_id"`
+	IdPMetadataURL   string            `json:"idp_metadata_url" yaml:"idp_metadata_url"`
+	ACSURL           string            `json:"acs_url" yaml:"acs_url"`
+	AttributeMapping map[string]string `json:"attribute_mapping,omitempty" yaml:"attribute_mapping,omitempty"`
 }
 
 type AccountAuthProvider string
@@ -1520,6 +1529,42 @@ type CertificatesV5DTO struct {
 	DaysRemaining     int      `json:"days_remaining"`
 	FingerprintSHA256 string   `json:"fingerprint_sha256"`
 	San               []string `json:"san"`
+}
+
+// #endregion
+
+// #region project
+
+type ProjectIDResponseModel struct {
+	ID     string `json:"id" yaml:"id"`
+	UserID string `json:"user_id" yaml:"user_id"`
+}
+
+type ProjectUsersList struct {
+	Users []ProjectUser `json:"users" yaml:"users"`
+}
+
+type ProjectUser struct {
+	ID        string     `json:"id" yaml:"id"`
+	Name      string     `json:"name" yaml:"name"`
+	ProjectID string     `json:"project_id" yaml:"project_id"`
+	AccountID *string    `json:"account_id" yaml:"account_id"`
+	CreatedAt time.Time  `json:"created_at" yaml:"created_at"`
+	DeletedAt *time.Time `json:"deleted_at" yaml:"deleted_at"`
+	BannedAt  *time.Time `json:"banned_at" yaml:"banned_at"`
+	Status    string     `json:"status" yaml:"status"`
+	IsRoot    bool       `json:"is_root" yaml:"is_root"`
+	TenantID  string     `json:"tenant_id" yaml:"tenant_id"`
+}
+
+type ProjectPolicyListItem struct {
+	ID          string    `json:"id" yaml:"id"`
+	Name        string    `json:"name" yaml:"name"`
+	Description string    `json:"description" yaml:"description"`
+	CreatedAt   time.Time `json:"created_at" yaml:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at" yaml:"updated_at"`
+	Version     string    `json:"version" yaml:"version"`
+	AuthorID    *string   `json:"author_id" yaml:"author_id"`
 }
 
 // #endregion

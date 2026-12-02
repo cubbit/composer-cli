@@ -7,8 +7,9 @@ import (
 	"github.com/cubbit/composer-cli/v2/src/cmd"
 	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_handler"
 	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_models"
-	"github.com/cubbit/composer-cli/v2/src/service"
+	service "github.com/cubbit/composer-cli/v2/src/service"
 	servicegateway "github.com/cubbit/composer-cli/v2/src/service/gateway"
+	serviceproject "github.com/cubbit/composer-cli/v2/src/service/project"
 	servicetenant "github.com/cubbit/composer-cli/v2/src/service/tenant"
 	"github.com/spf13/cobra"
 )
@@ -33,6 +34,7 @@ func main() {
 	locationAPI := &api.MockLocationAPI{}
 	tenantAPI := &api.MockTenantAPI{}
 	domainAPI := &api.MockDomainAPI{}
+	projectAPI := &api.MockProjectAPI{}
 
 	wireGatewayAPI(gatewayAPI)
 	wireSwarmAPI(swarmAPI)
@@ -41,6 +43,7 @@ func main() {
 	wireLocationAPI(locationAPI)
 	wireTenantAPI(tenantAPI)
 	wireDomainAPI(domainAPI)
+	wireProjectAPI(projectAPI)
 	wireGatewayListAPI(gatewayAPI)
 
 	// --- Real services using mocked APIs ---
@@ -50,6 +53,7 @@ func main() {
 	connectionAPI := &api.MockConnectionAPI{}
 
 	tenantService := servicetenant.NewTenantService(mockCfg, tenantAPI, domainAPI, gatewayAPI, processAPI, connectionAPI)
+	projectService := serviceproject.NewProjectService(mockCfg, projectAPI)
 
 	// Trivial stubs for services not under test (avoids needing MockAuthAPI etc.)
 	rootCmd := cmd.NewRootCommand(
@@ -64,6 +68,7 @@ func main() {
 		&trivialDomainService{},
 		tenantService,
 		gatewayService,
+		projectService,
 		"0.0.0-playground",
 	)
 
@@ -142,5 +147,6 @@ var (
 	wireLocationAPI        func(*api.MockLocationAPI)
 	wireTenantAPI          func(*api.MockTenantAPI)
 	wireDomainAPI          func(*api.MockDomainAPI)
+	wireProjectAPI         func(*api.MockProjectAPI)
 	wireGatewayListAPI     func(*api.MockGatewayAPI)
 )

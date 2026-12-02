@@ -139,6 +139,7 @@ func (h *ConfigurationHandler) loadStandard(cmd *cobra.Command, _ []string) erro
 	h.requestedProfile = &requestedProfileName
 	h.endpoints = &selectedProfile.Endpoints
 	h.apiKey = &selectedProfile.APIKey
+	h.organizationID = &selectedProfile.OrganizationID
 
 	return nil
 }

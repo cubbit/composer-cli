@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 
+	service_project "github.com/cubbit/composer-cli/v2/src/service/project"
 	api "github.com/cubbit/composer-cli/v2/src/api"
 	"github.com/cubbit/composer-cli/v2/src/configuration/configuration_handler"
 	"github.com/cubbit/composer-cli/v2/src/service"
@@ -57,6 +58,7 @@ func Execute(packageJSON []byte) {
 	processAPI := api.NewProcessAPI()
 	gatewayAPI := api.NewGatewayAPI()
 	redundancyClassAPI := api.NewRedundancyClassAPI()
+	projectAPI := api.NewProjectAPI()
 
 	authService := service.NewAuthService(configurationHandler, authAPI, userAPI)
 	configService := service.NewConfigService(configurationHandler)
@@ -71,6 +73,7 @@ func Execute(packageJSON []byte) {
 
 	tenantService := service_tenant.NewTenantService(configurationHandler, tenantAPI, domainAPI, gatewayAPI, processAPI, connectionAPI)
 	gatewayService := service_gateway.NewGatewayService(configurationHandler, gatewayAPI, swarmAPI, redundancyClassAPI, processAPI, locationAPI)
+	projectService := service_project.NewProjectService(configurationHandler, projectAPI)
 
 	rootCmd := NewRootCommand(
 		configurationHandler,
@@ -84,6 +87,7 @@ func Execute(packageJSON []byte) {
 		domainService,
 		tenantService,
 		gatewayService,
+		projectService,
 		pkg.Version,
 	)
 

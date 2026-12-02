@@ -280,3 +280,22 @@ type CreateTenantV5Request struct {
 }
 
 // #endregion
+
+// #region project
+
+type CreateProjectRequestBody struct {
+	Name        string `json:"name" binding:"required"`
+	Description string `json:"description,omitempty"`
+	ImageURL    string `json:"image_url,omitempty"`
+}
+
+type InviteProjectUserRequestBody struct {
+	Email           string   `json:"email" binding:"required,email"`
+	Username        string   `json:"username" binding:"required"`
+	PolicyIDs       []string `json:"policy_ids,omitempty"`
+	UseInvitation   bool     `json:"use_invitation"`
+	Type            string   `json:"type,omitempty"`
+	SSOProviderName *string  `json:"sso_provider_name,omitempty"`
+}
+
+// #endregion

@@ -29,6 +29,14 @@ func (h *ConfigurationHandler) GetAPIKey() (string, error) {
 	return *h.apiKey, nil
 }
 
+func (h *ConfigurationHandler) GetOrganizationID() (string, error) {
+	if h.loadType != LoadTypeStandard {
+		return "", configuration_models.ErrConfigurationIsNotLoaded
+	}
+
+	return *h.organizationID, nil
+}
+
 func (h *ConfigurationHandler) GetEndpoints() (configuration_models.EndpointsV2, error) {
 	if h.loadType != LoadTypeStandard && h.loadType != LoadTypeForAuthCommands {
 		return configuration_models.EndpointsV2{}, configuration_models.ErrConfigurationIsNotLoaded
