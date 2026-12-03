@@ -33,6 +33,8 @@ type ConfigurationHandlerInterface interface {
 	GetEndpoints() (configuration_models.EndpointsV2, error)
 	// returns API key for the selected profile
 	GetAPIKey() (string, error)
+	// returns organization id for active profile
+	GetOrganizationID() (string, error)
 }
 
 type LoadType string
@@ -72,6 +74,7 @@ type ConfigurationHandler struct {
 	requestedProfile *string
 	endpoints        *configuration_models.EndpointsV2
 	apiKey           *string
+	organizationID   *string
 }
 
 func NewConfigurationHandler() *ConfigurationHandler {
@@ -82,5 +85,6 @@ func NewConfigurationHandler() *ConfigurationHandler {
 		requestedProfile: nil,
 		endpoints:        nil,
 		apiKey:           nil,
+		organizationID:   nil,
 	}
 }

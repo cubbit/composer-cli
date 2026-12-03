@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	project_service "github.com/cubbit/composer-cli/v2/src/service/project"
 	cmd_auth "github.com/cubbit/composer-cli/v2/src/cmd/auth"
 	cmd_config "github.com/cubbit/composer-cli/v2/src/cmd/config"
 	cmd_docs "github.com/cubbit/composer-cli/v2/src/cmd/docs"
@@ -9,6 +10,7 @@ import (
 	cmd_iam "github.com/cubbit/composer-cli/v2/src/cmd/iam"
 	cmd_infrastructure "github.com/cubbit/composer-cli/v2/src/cmd/infrastructure"
 	cmd_operator "github.com/cubbit/composer-cli/v2/src/cmd/operator"
+	cmd_project "github.com/cubbit/composer-cli/v2/src/cmd/project"
 	cmd_swarm "github.com/cubbit/composer-cli/v2/src/cmd/swarm"
 	cmd_tenant "github.com/cubbit/composer-cli/v2/src/cmd/tenant"
 	cmd_version "github.com/cubbit/composer-cli/v2/src/cmd/version"
@@ -33,6 +35,7 @@ func NewRootCommand(
 	domainService service.DomainServiceInterface,
 	tenantService tenant_service.TenantServiceInterface,
 	gatewayService gateway_service.GatewayServiceInterface,
+	projectService project_service.ProjectServiceInterface,
 	version string,
 ) *cobra.Command {
 	rootCommand := &cobra.Command{
@@ -93,6 +96,9 @@ func NewRootCommand(
 
 	gatewayCmd := cmd_gateway.NewGatewayCmd(gatewayService)
 	rootCommand.AddCommand(gatewayCmd)
+
+	projectCmd := cmd_project.NewProjectCmd(projectService)
+	rootCommand.AddCommand(projectCmd)
 
 	return rootCommand
 }

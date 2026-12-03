@@ -3,11 +3,12 @@ package tenant
 import "github.com/spf13/cobra"
 
 type TenantServiceMock struct {
-	CreateFunc          func(cmd *cobra.Command, args []string) error
-	ListFunc            func(cmd *cobra.Command, args []string) error
-	DescribeFunc        func(cmd *cobra.Command, args []string) error
-	ListConnectionsFunc func(cmd *cobra.Command, args []string) error
+	CreateFunc           func(cmd *cobra.Command, args []string) error
+	ListFunc             func(cmd *cobra.Command, args []string) error
+	DescribeFunc         func(cmd *cobra.Command, args []string) error
+	ListConnectionsFunc  func(cmd *cobra.Command, args []string) error
 	VerifyConnectionFunc func(cmd *cobra.Command, args []string) error
+	AuthSourcesFunc      func(cmd *cobra.Command, args []string) error
 }
 
 func NewTenantServiceMock() *TenantServiceMock {
@@ -25,6 +26,9 @@ func NewTenantServiceMock() *TenantServiceMock {
 			return nil
 		},
 		VerifyConnectionFunc: func(cmd *cobra.Command, args []string) error {
+			return nil
+		},
+		AuthSourcesFunc: func(cmd *cobra.Command, args []string) error {
 			return nil
 		},
 	}
@@ -61,6 +65,13 @@ func (m *TenantServiceMock) ListConnections(cmd *cobra.Command, args []string) e
 func (m *TenantServiceMock) VerifyConnection(cmd *cobra.Command, args []string) error {
 	if m.VerifyConnectionFunc != nil {
 		return m.VerifyConnectionFunc(cmd, args)
+	}
+	return nil
+}
+
+func (m *TenantServiceMock) AuthSources(cmd *cobra.Command, args []string) error {
+	if m.AuthSourcesFunc != nil {
+		return m.AuthSourcesFunc(cmd, args)
 	}
 	return nil
 }

@@ -64,6 +64,12 @@ const (
 	ErrorRetrievingZonesRequest = "failed request to retrieve zones"
 
 	ErrorCreatingProjectRequest = "failed request to create the project"
+	ErrorListingProjectUsers    = "failed request to list project users"
+	ErrorInvitingProjectUser    = "failed request to invite project user"
+	ErrorListingProjectPolicies = "failed request to list project policies"
+	ErrorLoadingTenant          = "failed to load tenant"
+	ErrorLoadingOrganizationID  = "failed to load organization id"
+	ErrorEmptyRequiredField     = "required field cannot be empty"
 
 	ErrorListingTenantAccountsRequest         = "failed request to list tenant users"
 	ErrorDeletingTenantAccountRequest         = "failed request to delete tenant user"

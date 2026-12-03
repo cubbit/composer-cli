@@ -18,7 +18,8 @@ func NewTenantCmd(
 	tenantDescribeCmd := NewTenantSubCmdDescribe(tenantService)
 	tenantListConnectionsCmd := NewTenantSubCmdListConnections(tenantService)
 	tenantVerifyConnCmd := NewTenantSubCmdVerifyConnection(tenantService)
-	tenantCmd.AddCommand(tenantCreateCmd, tenantListCmd, tenantDescribeCmd, tenantListConnectionsCmd, tenantVerifyConnCmd)
+	tenantAuthSourcesCmd := NewTenantSubCmdAuthSources(tenantService)
+	tenantCmd.AddCommand(tenantCreateCmd, tenantListCmd, tenantDescribeCmd, tenantListConnectionsCmd, tenantVerifyConnCmd, tenantAuthSourcesCmd)
 
 	return tenantCmd
 }
