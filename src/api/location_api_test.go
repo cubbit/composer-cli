@@ -384,3 +384,184 @@ func TestInfrastructureClusterUnmarshalKeepsContactName(t *testing.T) {
 		t.Errorf("Expected the contact name to be decoded, got %v", cluster.ContactIAMUserName)
 	}
 }
+
+func TestLocationAPI_PreflightDelete_CanDelete(t *testing.T) {
+	var method, path, dryRun string
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		method = r.Method
+		path = r.URL.Path
+		dryRun = r.URL.Query().Get("dry_run")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"can_delete":true}`))
+	}))
+	defer server.Close()
+
+	api := NewLocationAPI()
+	response, err := api.PreflightDelete(configuration_models.EndpointsV2{CH: server.URL}, "api-key", "org-1", "cluster-1")
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	if method != http.MethodDelete {
+		t.Errorf("Expected DELETE, got %s", method)
+	}
+	if path != "/v1/organizations/org-1/infra/clusters/cluster-1" {
+		t.Errorf("Unexpected path %q", path)
+	}
+	if dryRun != "true" {
+		t.Errorf("Expected dry_run=true, got %q", dryRun)
+	}
+	if !response.CanDelete {
+		t.Errorf("Expected can_delete to be decoded as true")
+	}
+}
+
+func TestLocationAPI_PreflightDelete_Conflict(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusConflict)
+		_, _ = w.Write([]byte(`{"message":"conflict","type":"conflict","data":{"reason":"profile_installed","conflicts_with":"ProfileGateway,ProfileAgent"}}`))
+	}))
+	defer server.Close()
+
+	api := NewLocationAPI()
+	_, err := api.PreflightDelete(configuration_models.EndpointsV2{CH: server.URL}, "api-key", "org-1", "cluster-1")
+	if err == nil {
+		t.Fatal("Expected a conflict error")
+	}
+
+	var conflict *InfraClusterConflictError
+	if !errors.As(err, &conflict) {
+		t.Fatalf("Expected an InfraClusterConflictError, got %T", err)
+	}
+	if conflict.Reason != InfraClusterConflictReasonProfileInstalled {
+		t.Errorf("Expected profile_installed reason, got %q", conflict.Reason)
+	}
+	if conflict.ConflictsWith != "ProfileGateway,ProfileAgent" {
+		t.Errorf("Expected the profile list to be preserved, got %q", conflict.ConflictsWith)
+	}
+}
+
+func TestLocationAPI_PreflightDelete_ClusterUnreachable(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte(`{"message":"cluster unreachable","type":"service-unavailable","data":{"reason":"cluster_unreachable"}}`))
+	}))
+	defer server.Close()
+
+	api := NewLocationAPI()
+	_, err := api.PreflightDelete(configuration_models.EndpointsV2{CH: server.URL}, "api-key", "org-1", "cluster-1")
+	if err == nil {
+		t.Fatal("Expected an unavailability error")
+	}
+
+	var unavailable *InfraClusterDeletionUnavailableError
+	if !errors.As(err, &unavailable) {
+		t.Fatalf("Expected an InfraClusterDeletionUnavailableError, got %T", err)
+	}
+	if unavailable.Reason != InfraClusterDeletionUnavailableReasonClusterUnreachable {
+		t.Errorf("Expected cluster_unreachable reason, got %q", unavailable.Reason)
+	}
+	if unavailable.ClusterID != "cluster-1" {
+		t.Errorf("Expected the cluster id to be preserved, got %q", unavailable.ClusterID)
+	}
+}
+
+func TestLocationAPI_PreflightDelete_DeletionServiceUnavailable(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte(`{"message":"unavailable","type":"service-unavailable","data":{"reason":"deletion_service_unavailable"}}`))
+	}))
+	defer server.Close()
+
+	api := NewLocationAPI()
+	_, err := api.PreflightDelete(configuration_models.EndpointsV2{CH: server.URL}, "api-key", "org-1", "cluster-1")
+	if err == nil {
+		t.Fatal("Expected an unavailability error")
+	}
+
+	var unavailable *InfraClusterDeletionUnavailableError
+	if !errors.As(err, &unavailable) {
+		t.Fatalf("Expected an InfraClusterDeletionUnavailableError, got %T", err)
+	}
+	if unavailable.Reason != InfraClusterDeletionUnavailableReasonDeletionServiceUnavailable {
+		t.Errorf("Expected deletion_service_unavailable reason, got %q", unavailable.Reason)
+	}
+}
+
+func TestLocationAPI_PreflightDelete_ServiceUnavailableWithoutReason(t *testing.T) {
+	cases := []struct {
+		name       string
+		body       string
+		wantReason string
+		wantError  string
+	}{
+		{
+			name:       "missing reason uses the server message",
+			body:       `{"message":"the deletion service is temporarily unavailable","type":"service-unavailable"}`,
+			wantReason: "",
+			wantError:  "location cluster-1 deletion is unavailable: the deletion service is temporarily unavailable",
+		},
+		{
+			name:       "unknown reason without a message",
+			body:       `{"type":"service-unavailable","data":{"reason":"something_new"}}`,
+			wantReason: "something_new",
+			wantError:  "location cluster-1 deletion is unavailable: something_new",
+		},
+		{
+			name:       "neither reason nor message",
+			body:       `{"type":"service-unavailable"}`,
+			wantReason: "",
+			wantError:  "location cluster-1 deletion is unavailable: try again later",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer server.Close()
+
+			api := NewLocationAPI()
+			_, err := api.PreflightDelete(configuration_models.EndpointsV2{CH: server.URL}, "api-key", "org-1", "cluster-1")
+			if err == nil {
+				t.Fatal("Expected an unavailability error")
+			}
+
+			var unavailable *InfraClusterDeletionUnavailableError
+			if !errors.As(err, &unavailable) {
+				t.Fatalf("Expected an InfraClusterDeletionUnavailableError, got %T", err)
+			}
+			if unavailable.Reason != tc.wantReason {
+				t.Errorf("Expected reason %q, got %q", tc.wantReason, unavailable.Reason)
+			}
+			if unavailable.Error() != tc.wantError {
+				t.Errorf("Expected %q, got %q", tc.wantError, unavailable.Error())
+			}
+		})
+	}
+}
+
+func TestLocationAPI_Delete_ServiceUnavailable(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte(`{"message":"cluster unreachable","type":"service-unavailable","data":{"reason":"cluster_unreachable"}}`))
+	}))
+	defer server.Close()
+
+	api := NewLocationAPI()
+	_, err := api.Delete(configuration_models.EndpointsV2{CH: server.URL}, "api-key", "org-1", "cluster-1")
+	if err == nil {
+		t.Fatal("Expected an unavailability error")
+	}
+
+	var unavailable *InfraClusterDeletionUnavailableError
+	if !errors.As(err, &unavailable) {
+		t.Fatalf("Expected an InfraClusterDeletionUnavailableError, got %T", err)
+	}
+	if unavailable.Reason != InfraClusterDeletionUnavailableReasonClusterUnreachable {
+		t.Errorf("Expected cluster_unreachable reason, got %q", unavailable.Reason)
+	}
+}

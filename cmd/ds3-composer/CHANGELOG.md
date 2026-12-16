@@ -1,5 +1,13 @@
 # cli
 
+## 2.2.0
+
+### Minor Changes
+
+- 2670c78: `infrastructure location delete` can now check whether a location can be deleted before deleting it: the new `--dry-run` flag reports whether the deletion can start, in human or structured output, without starting anything. When the location cannot be deleted, the command lists the profiles that are still installed on it. A location that cannot be reached and a temporarily unavailable deletion service are reported as two distinct failures.
+
+  The command now exits with a non-zero status on failure, including a deletion blocked by the preflight, where it used to print the error on stderr and exit successfully. Scripts that gate on the exit code will start seeing those failures.
+
 ## 2.0.2
 
 ### Patch Changes

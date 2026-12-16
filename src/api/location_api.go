@@ -106,6 +106,13 @@ type LocationAPIInterface interface {
 		organizationID string,
 		clusterID string,
 	) (*InfraClusterDeleteResponse, error)
+
+	PreflightDelete(
+		endpoints configuration_models.EndpointsV2,
+		apiKey string,
+		organizationID string,
+		clusterID string,
+	) (*InfraClusterDeletePreflightResponse, error)
 }
 
 type LocationAPI struct{}
@@ -330,6 +337,42 @@ func (api *LocationAPI) Delete(
 		return nil, parseInfraClusterConflict(body)
 	case http.StatusNotFound:
 		return nil, &InfraClusterNotFoundError{ClusterID: clusterID}
+	case http.StatusServiceUnavailable:
+		return nil, parseInfraClusterDeletionUnavailable(body, clusterID)
+	default:
+		return nil, unexpectedStatusError(status, body)
+	}
+}
+
+func (api *LocationAPI) PreflightDelete(
+	endpoints configuration_models.EndpointsV2,
+	apiKey string,
+	organizationID string,
+	clusterID string,
+) (*InfraClusterDeletePreflightResponse, error) {
+	url := NewURLBuilder(endpoints.CH).
+		Path("v1", "organizations", organizationID, "infra", "clusters", clusterID).
+		QueryParam("dry_run", "true").
+		Build()
+
+	status, body, err := doRawRequest(url, http.MethodDelete, apiKey, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	switch status {
+	case http.StatusOK:
+		var response InfraClusterDeletePreflightResponse
+		if err := json.Unmarshal(body, &response); err != nil {
+			return nil, fmt.Errorf("failed to parse cluster deletion preflight response: %w", err)
+		}
+		return &response, nil
+	case http.StatusConflict:
+		return nil, parseInfraClusterConflict(body)
+	case http.StatusNotFound:
+		return nil, &InfraClusterNotFoundError{ClusterID: clusterID}
+	case http.StatusServiceUnavailable:
+		return nil, parseInfraClusterDeletionUnavailable(body, clusterID)
 	default:
 		return nil, unexpectedStatusError(status, body)
 	}
@@ -375,6 +418,23 @@ func parseInfraClusterConflict(body []byte) error {
 		Reason:        reason,
 		ConflictsWith: conflictsWith,
 		Message:       envelope.Message,
+	}
+}
+
+// parseInfraClusterDeletionUnavailable maps a 503 response body to a typed unavailability error.
+func parseInfraClusterDeletionUnavailable(body []byte, clusterID string) error {
+	var envelope v2ErrorEnvelope
+	_ = json.Unmarshal(body, &envelope)
+
+	reason := envelope.Data.Reason
+	if reason == "" {
+		reason = envelope.Reason
+	}
+
+	return &InfraClusterDeletionUnavailableError{
+		Reason:    reason,
+		Message:   envelope.Message,
+		ClusterID: clusterID,
 	}
 }
 

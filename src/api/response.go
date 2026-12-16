@@ -1004,10 +1004,16 @@ type InfraClusterDeleteResponse struct {
 	ID string `json:"id" yaml:"id"`
 }
 
+// InfraClusterDeletePreflightResponse is the 200 response of the cluster deletion preflight.
+type InfraClusterDeletePreflightResponse struct {
+	CanDelete bool `json:"can_delete" yaml:"can_delete"`
+}
+
 // InfraClusterConflictError is returned by Composer Hub when a cluster operation
 // conflicts with the cluster state (HTTP 409).
 type InfraClusterConflictError struct {
-	// Reason is the machine-readable conflict reason: "profile_installed" or "deletion_in_progress".
+	// Reason is the machine-readable conflict reason: "profile_installed", "deletion_in_progress"
+	// or "update_in_progress".
 	Reason string
 	// ConflictsWith is the resource causing the conflict, when reported.
 	ConflictsWith string
@@ -1019,6 +1025,7 @@ type InfraClusterConflictError struct {
 const (
 	InfraClusterConflictReasonProfileInstalled   = "profile_installed"
 	InfraClusterConflictReasonDeletionInProgress = "deletion_in_progress"
+	InfraClusterConflictReasonUpdateInProgress   = "update_in_progress"
 )
 
 func (e *InfraClusterConflictError) Error() string {
@@ -1035,6 +1042,42 @@ type InfraClusterNotFoundError struct {
 
 func (e *InfraClusterNotFoundError) Error() string {
 	return fmt.Sprintf("cluster with ID '%s' not found", e.ClusterID)
+}
+
+// Machine-readable reasons returned by Composer Hub with a 503 on cluster deletion operations.
+const (
+	InfraClusterDeletionUnavailableReasonClusterUnreachable         = "cluster_unreachable"
+	InfraClusterDeletionUnavailableReasonDeletionServiceUnavailable = "deletion_service_unavailable"
+)
+
+// InfraClusterDeletionUnavailableError is returned when a deletion cannot be started because the
+// location or the deletion service is temporarily unavailable (HTTP 503).
+type InfraClusterDeletionUnavailableError struct {
+	// Reason is the machine-readable unavailability reason.
+	Reason string
+	// Message is the human-readable message returned by Composer Hub.
+	Message string
+	// ClusterID is the location the unavailable deletion refers to.
+	ClusterID string
+}
+
+func (e *InfraClusterDeletionUnavailableError) Error() string {
+	switch e.Reason {
+	case InfraClusterDeletionUnavailableReasonClusterUnreachable:
+		return fmt.Sprintf("location %s cannot be reached: the connection to the location is not healthy", e.ClusterID)
+	case InfraClusterDeletionUnavailableReasonDeletionServiceUnavailable:
+		return fmt.Sprintf("the deletion service is unavailable for location %s: try again later", e.ClusterID)
+	}
+
+	detail := e.Message
+	if detail == "" {
+		detail = e.Reason
+	}
+	if detail == "" {
+		detail = "try again later"
+	}
+
+	return fmt.Sprintf("location %s deletion is unavailable: %s", e.ClusterID, detail)
 }
 
 // #endregion

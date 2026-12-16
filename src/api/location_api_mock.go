@@ -11,6 +11,7 @@ type MockLocationAPI struct {
 	GetAggregatedFunc     func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, clusterID string) (*InfraAggregateCluster, error)
 	UpdateFunc            func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, clusterID string, request *UpdateInfraClusterRequest) error
 	DeleteFunc            func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, clusterID string) (*InfraClusterDeleteResponse, error)
+	PreflightDeleteFunc   func(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, clusterID string) (*InfraClusterDeletePreflightResponse, error)
 }
 
 func (m *MockLocationAPI) List(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, opts ...LocationListOption) ([]InfrastructureCluster, error) {
@@ -65,4 +66,11 @@ func (m *MockLocationAPI) Delete(endpoints configuration_models.EndpointsV2, api
 		return m.DeleteFunc(endpoints, apiKey, organizationID, clusterID)
 	}
 	return &InfraClusterDeleteResponse{ID: "test-process-id"}, nil
+}
+
+func (m *MockLocationAPI) PreflightDelete(endpoints configuration_models.EndpointsV2, apiKey string, organizationID string, clusterID string) (*InfraClusterDeletePreflightResponse, error) {
+	if m.PreflightDeleteFunc != nil {
+		return m.PreflightDeleteFunc(endpoints, apiKey, organizationID, clusterID)
+	}
+	return &InfraClusterDeletePreflightResponse{CanDelete: true}, nil
 }

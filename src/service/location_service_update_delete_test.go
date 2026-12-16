@@ -20,6 +20,7 @@ func newMutationCommand() *cobra.Command {
 	cmd.Flags().String("description", "", "Description")
 	cmd.Flags().String("position", "", "Position")
 	cmd.Flags().String("contact-user", "", "Contact user")
+	cmd.Flags().Bool("dry-run", false, "Dry run")
 	return cmd
 }
 
@@ -403,5 +404,285 @@ func TestLocationService_Delete_StructuredOutputIsSingleDocument(t *testing.T) {
 	}
 	if message, _ := parsed["message"].(string); !strings.Contains(message, "deleted successfully") {
 		t.Errorf("Unexpected message %v", parsed["message"])
+	}
+}
+
+func TestLocationService_Delete_DryRunCanDelete(t *testing.T) {
+	var preflightClusterID string
+
+	mockAPI := &api.MockLocationAPI{
+		PreflightDeleteFunc: func(_ configuration_models.EndpointsV2, _, _, clusterID string) (*api.InfraClusterDeletePreflightResponse, error) {
+			preflightClusterID = clusterID
+			return &api.InfraClusterDeletePreflightResponse{CanDelete: true}, nil
+		},
+		DeleteFunc: func(_ configuration_models.EndpointsV2, _, _, _ string) (*api.InfraClusterDeleteResponse, error) {
+			t.Error("Expected the delete API not to be called in dry-run")
+			return nil, nil
+		},
+	}
+
+	mockProcess := &api.MockProcessAPI{
+		GetProcessFunc: func(_ configuration_models.EndpointsV2, _, _, processID string) (*api.Process, error) {
+			t.Error("Expected no polling in dry-run")
+			return nil, nil
+		},
+	}
+
+	service := NewLocationService(mockLocationConfig(), mockAPI, &api.UserAPI{}, mockProcess)
+
+	cmd := newMutationCommand()
+	cmd.Flags().Set("cluster-id", "cluster-1")
+	cmd.Flags().Set("dry-run", "true")
+
+	if err := service.Delete(cmd, []string{}); err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	if preflightClusterID != "cluster-1" {
+		t.Errorf("Expected the preflight to run on cluster-1, got %q", preflightClusterID)
+	}
+
+	output := cmd.OutOrStdout().(*bytes.Buffer).String()
+	if output != "Location cluster-1 can be deleted\n" {
+		t.Errorf("Unexpected output %q", output)
+	}
+}
+
+func TestLocationService_Delete_DryRunStructuredOutput(t *testing.T) {
+	mockAPI := &api.MockLocationAPI{
+		PreflightDeleteFunc: func(_ configuration_models.EndpointsV2, _, _, _ string) (*api.InfraClusterDeletePreflightResponse, error) {
+			return &api.InfraClusterDeletePreflightResponse{CanDelete: true}, nil
+		},
+		DeleteFunc: func(_ configuration_models.EndpointsV2, _, _, _ string) (*api.InfraClusterDeleteResponse, error) {
+			t.Error("Expected the delete API not to be called in dry-run")
+			return nil, nil
+		},
+	}
+
+	service := NewLocationService(mockLocationConfig(), mockAPI, &api.UserAPI{}, &api.MockProcessAPI{})
+
+	cmd := newMutationCommand()
+	cmd.Flags().Set("cluster-id", "cluster-1")
+	cmd.Flags().Set("dry-run", "true")
+	cmd.Flags().Set("output", "json")
+
+	if err := service.Delete(cmd, []string{}); err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	expected, err := json.MarshalIndent(map[string]bool{"can_delete": true}, "", "  ")
+	if err != nil {
+		t.Fatalf("Failed to build the expected document: %v", err)
+	}
+
+	if output := strings.TrimSpace(cmd.OutOrStdout().(*bytes.Buffer).String()); output != string(expected) {
+		t.Errorf("Unexpected output %q", output)
+	}
+}
+
+func TestLocationService_Delete_DryRunNotDeletable(t *testing.T) {
+	mockAPI := &api.MockLocationAPI{
+		PreflightDeleteFunc: func(_ configuration_models.EndpointsV2, _, _, _ string) (*api.InfraClusterDeletePreflightResponse, error) {
+			return &api.InfraClusterDeletePreflightResponse{CanDelete: false}, nil
+		},
+		DeleteFunc: func(_ configuration_models.EndpointsV2, _, _, _ string) (*api.InfraClusterDeleteResponse, error) {
+			t.Error("Expected the delete API not to be called in dry-run")
+			return nil, nil
+		},
+	}
+
+	service := NewLocationService(mockLocationConfig(), mockAPI, &api.UserAPI{}, &api.MockProcessAPI{})
+
+	cmd := newMutationCommand()
+	cmd.Flags().Set("cluster-id", "cluster-1")
+	cmd.Flags().Set("dry-run", "true")
+
+	err := service.Delete(cmd, []string{})
+	if err == nil {
+		t.Fatal("Expected an error when the location cannot be deleted")
+	}
+
+	if err.Error() != "location cluster-1 cannot be deleted" {
+		t.Errorf("Unexpected error %q", err)
+	}
+
+	if output := cmd.OutOrStdout().(*bytes.Buffer).String(); output != "" {
+		t.Errorf("Expected no output for a non-deletable location, got %q", output)
+	}
+}
+
+func TestLocationService_Delete_DryRunBlocked(t *testing.T) {
+	mockAPI := &api.MockLocationAPI{
+		PreflightDeleteFunc: func(_ configuration_models.EndpointsV2, _, _, _ string) (*api.InfraClusterDeletePreflightResponse, error) {
+			return nil, &api.InfraClusterConflictError{
+				Reason:        api.InfraClusterConflictReasonProfileInstalled,
+				ConflictsWith: "ProfileGateway,ProfileOffloader",
+			}
+		},
+		DeleteFunc: func(_ configuration_models.EndpointsV2, _, _, _ string) (*api.InfraClusterDeleteResponse, error) {
+			t.Error("Expected the delete API not to be called when the preflight blocks")
+			return nil, nil
+		},
+	}
+
+	service := NewLocationService(mockLocationConfig(), mockAPI, &api.UserAPI{}, &api.MockProcessAPI{})
+
+	cmd := newMutationCommand()
+	cmd.Flags().Set("cluster-id", "cluster-1")
+	cmd.Flags().Set("dry-run", "true")
+
+	err := service.Delete(cmd, []string{})
+	if err == nil {
+		t.Fatal("Expected a preflight error")
+	}
+
+	for _, expected := range []string{"ProfileGateway", "ProfileOffloader", "cannot be deleted", "still installed"} {
+		if !strings.Contains(err.Error(), expected) {
+			t.Errorf("Expected %q in the error, got %q", expected, err.Error())
+		}
+	}
+
+	if output := cmd.OutOrStdout().(*bytes.Buffer).String(); output != "" {
+		t.Errorf("Expected no output when the preflight blocks, got %q", output)
+	}
+}
+
+func TestLocationService_Delete_PreflightRunsBeforeDelete(t *testing.T) {
+	previousInterval := clusterDeletionPollInterval
+	clusterDeletionPollInterval = time.Millisecond
+	defer func() { clusterDeletionPollInterval = previousInterval }()
+
+	calls := []string{}
+
+	mockAPI := &api.MockLocationAPI{
+		PreflightDeleteFunc: func(_ configuration_models.EndpointsV2, _, _, _ string) (*api.InfraClusterDeletePreflightResponse, error) {
+			calls = append(calls, "preflight")
+			return &api.InfraClusterDeletePreflightResponse{CanDelete: true}, nil
+		},
+		DeleteFunc: func(_ configuration_models.EndpointsV2, _, _, _ string) (*api.InfraClusterDeleteResponse, error) {
+			calls = append(calls, "delete")
+			return &api.InfraClusterDeleteResponse{ID: "process-1"}, nil
+		},
+	}
+
+	mockProcess := &api.MockProcessAPI{
+		GetProcessFunc: func(_ configuration_models.EndpointsV2, _, _, processID string) (*api.Process, error) {
+			calls = append(calls, "poll")
+			return &api.Process{ID: processID, Type: api.ProcessTypeClusterDeletion, Status: api.ProcessStatusSuccess}, nil
+		},
+	}
+
+	service := NewLocationService(mockLocationConfig(), mockAPI, &api.UserAPI{}, mockProcess)
+
+	cmd := newMutationCommand()
+	cmd.Flags().Set("cluster-id", "cluster-1")
+
+	if err := service.Delete(cmd, []string{}); err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	if len(calls) != 3 || calls[0] != "preflight" || calls[1] != "delete" || calls[2] != "poll" {
+		t.Fatalf("Expected preflight, delete and poll in that order, got %v", calls)
+	}
+
+	output := cmd.OutOrStdout().(*bytes.Buffer).String()
+	if !strings.Contains(output, "deletion started") || !strings.Contains(output, "deleted successfully") {
+		t.Errorf("Expected deletion started and success messages, got %q", output)
+	}
+}
+
+func TestLocationService_Delete_BlockedByPreflight(t *testing.T) {
+	tests := []struct {
+		name      string
+		preflight func() (*api.InfraClusterDeletePreflightResponse, error)
+		expected  string
+	}{
+		{
+			name: "conflict",
+			preflight: func() (*api.InfraClusterDeletePreflightResponse, error) {
+				return nil, &api.InfraClusterConflictError{
+					Reason:        api.InfraClusterConflictReasonProfileInstalled,
+					ConflictsWith: "ProfileGateway,ProfileOffloader",
+				}
+			},
+			expected: "cannot be deleted",
+		},
+		{
+			name: "not deletable",
+			preflight: func() (*api.InfraClusterDeletePreflightResponse, error) {
+				return &api.InfraClusterDeletePreflightResponse{CanDelete: false}, nil
+			},
+			expected: "location cluster-1 cannot be deleted",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockAPI := &api.MockLocationAPI{
+				PreflightDeleteFunc: func(_ configuration_models.EndpointsV2, _, _, _ string) (*api.InfraClusterDeletePreflightResponse, error) {
+					return tt.preflight()
+				},
+				DeleteFunc: func(_ configuration_models.EndpointsV2, _, _, _ string) (*api.InfraClusterDeleteResponse, error) {
+					t.Error("Expected the delete API not to be called when the preflight blocks")
+					return nil, nil
+				},
+			}
+
+			service := NewLocationService(mockLocationConfig(), mockAPI, &api.UserAPI{}, &api.MockProcessAPI{})
+
+			cmd := newMutationCommand()
+			cmd.Flags().Set("cluster-id", "cluster-1")
+
+			err := service.Delete(cmd, []string{})
+			if err == nil {
+				t.Fatal("Expected a preflight error")
+			}
+			if !strings.Contains(err.Error(), tt.expected) {
+				t.Errorf("Expected %q in the error, got %q", tt.expected, err.Error())
+			}
+		})
+	}
+}
+
+func TestLocationService_Delete_PreflightUnavailable(t *testing.T) {
+	tests := []struct {
+		reason   string
+		expected string
+	}{
+		{
+			reason:   api.InfraClusterDeletionUnavailableReasonClusterUnreachable,
+			expected: "location cluster-1 cannot be reached",
+		},
+		{
+			reason:   api.InfraClusterDeletionUnavailableReasonDeletionServiceUnavailable,
+			expected: "the deletion service is unavailable for location cluster-1",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.reason, func(t *testing.T) {
+			mockAPI := &api.MockLocationAPI{
+				PreflightDeleteFunc: func(_ configuration_models.EndpointsV2, _, _, _ string) (*api.InfraClusterDeletePreflightResponse, error) {
+					return nil, &api.InfraClusterDeletionUnavailableError{Reason: tt.reason, ClusterID: "cluster-1"}
+				},
+				DeleteFunc: func(_ configuration_models.EndpointsV2, _, _, _ string) (*api.InfraClusterDeleteResponse, error) {
+					t.Error("Expected the delete API not to be called when the preflight fails")
+					return nil, nil
+				},
+			}
+
+			service := NewLocationService(mockLocationConfig(), mockAPI, &api.UserAPI{}, &api.MockProcessAPI{})
+
+			cmd := newMutationCommand()
+			cmd.Flags().Set("cluster-id", "cluster-1")
+
+			err := service.Delete(cmd, []string{})
+			if err == nil {
+				t.Fatal("Expected an unavailability error")
+			}
+			if !strings.Contains(err.Error(), tt.expected) {
+				t.Errorf("Expected %q in the error, got %q", tt.expected, err.Error())
+			}
+		})
 	}
 }

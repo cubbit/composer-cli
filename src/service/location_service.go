@@ -284,6 +284,29 @@ func (s LocationService) Delete(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("%s cluster-id: %w", constants.ErrorRetrievingField, err)
 	}
 
+	dryRun, err := cmd.Flags().GetBool("dry-run")
+	if err != nil {
+		return fmt.Errorf("%s dry-run: %w", constants.ErrorRetrievingField, err)
+	}
+
+	preflight, err := s.locationAPI.PreflightDelete(profile.Endpoints, profile.APIKey, profile.OrganizationID, clusterID)
+	if err != nil {
+		var conflict *api.InfraClusterConflictError
+		if errors.As(err, &conflict) {
+			return formatInfraClusterConflict(clusterID, conflict)
+		}
+
+		return err
+	}
+
+	if !preflight.CanDelete {
+		return fmt.Errorf("location %s cannot be deleted", clusterID)
+	}
+
+	if dryRun {
+		return printDeletePreflight(cmd, s.configuration, clusterID)
+	}
+
 	response, err := s.locationAPI.Delete(profile.Endpoints, profile.APIKey, profile.OrganizationID, clusterID)
 	if err != nil {
 		var conflict *api.InfraClusterConflictError
@@ -377,14 +400,39 @@ func (s LocationService) waitForClusterDeletion(cmd *cobra.Command, profile conf
 func formatInfraClusterConflict(clusterID string, conflict *api.InfraClusterConflictError) error {
 	switch conflict.Reason {
 	case api.InfraClusterConflictReasonProfileInstalled:
-		if conflict.ConflictsWith != "" {
-			return fmt.Errorf("location %s cannot be deleted: the profile %s is still installed; delete the gateway or swarm using it first", clusterID, conflict.ConflictsWith)
-		}
+		profiles := splitProfileList(conflict.ConflictsWith)
 
-		return fmt.Errorf("location %s cannot be deleted: a profile is still installed; delete the gateway or swarm using it first", clusterID)
+		switch len(profiles) {
+		case 0:
+			return fmt.Errorf("location %s cannot be deleted: a profile is still installed; delete the gateway or swarm using it first", clusterID)
+		case 1:
+			return fmt.Errorf("location %s cannot be deleted: the profile %s is still installed; delete the gateway or swarm using it first", clusterID, profiles[0])
+		default:
+			return fmt.Errorf("location %s cannot be deleted: the profiles %s are still installed; delete the gateway or swarm using it first", clusterID, strings.Join(profiles, ", "))
+		}
 	case api.InfraClusterConflictReasonDeletionInProgress:
 		return fmt.Errorf("a deletion is already in progress for location %s", clusterID)
+	case api.InfraClusterConflictReasonUpdateInProgress:
+		return fmt.Errorf("an update is already in progress for location %s", clusterID)
 	default:
 		return fmt.Errorf("location %s is in a conflicting state: %s", clusterID, conflict.Reason)
 	}
+}
+
+func splitProfileList(conflictsWith string) []string {
+	var profiles []string
+
+	for _, profile := range strings.Split(conflictsWith, ",") {
+		if trimmed := strings.TrimSpace(profile); trimmed != "" {
+			profiles = append(profiles, trimmed)
+		}
+	}
+
+	return profiles
+}
+
+func printDeletePreflight(cmd *cobra.Command, handler configuration_handler.ConfigurationHandlerInterface, clusterID string) error {
+	return printer.ComposeStructured(cmd, handler, api.InfraClusterDeletePreflightResponse{CanDelete: true}, func() error {
+		return printer.PrintText(cmd, handler, fmt.Sprintf("Location %s can be deleted\n", clusterID))
+	})
 }

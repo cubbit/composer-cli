@@ -97,6 +97,54 @@ ds3-composer infrastructure location delete --cluster-id <cluster-id>
 
 The deletion is asynchronous: the command starts it and waits for the process to complete. A location can only be deleted when no gateway or swarm is deployed on it; when a profile is still installed the command reports the blocking profile and suggests removing it first.
 
+Before starting the deletion the command checks with the backend whether the location can currently be deleted. When the check fails the deletion is never started.
+
+**Flags**:
+
+| Flag | Type | Required | Description |
+|------|------|----------|-------------|
+| `--cluster-id` | string | **Yes** | ID of the location to delete |
+| `--dry-run` | bool | No | Only check whether the location can be deleted, without starting the deletion (default `false`) |
+
+#### Checking the Deletion First
+
+Pass `--dry-run` to run the check without deleting anything:
+
+```bash
+ds3-composer infrastructure location delete --cluster-id <cluster-id> --dry-run
+```
+
+With the human output the command prints a single line:
+
+```text
+Location <cluster-id> can be deleted
+```
+
+With `--output json` or `--output yaml` it prints the preflight document instead:
+
+```json
+{
+  "can_delete": true
+}
+```
+
+```yaml
+can_delete: true
+```
+
+When the location cannot be deleted, the command lists the profiles that are still installed on it:
+
+```text
+ERR location <cluster-id> cannot be deleted: the profiles ProfileGateway, ProfileOffloader are still installed; delete the gateway or swarm using it first
+```
+
+Any failure exits with a non-zero status, including a `--dry-run` that reports the location as not deletable (`ERR location <cluster-id> cannot be deleted`). A location that cannot be reached and a temporary unavailability of the deletion service are reported as distinct failures:
+
+```text
+ERR location <cluster-id> cannot be reached: the connection to the location is not healthy
+ERR the deletion service is unavailable for location <cluster-id>: try again later
+```
+
 ---
 
 ## Virtual Locations
